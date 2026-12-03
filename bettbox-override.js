@@ -1,0 +1,2292 @@
+/**
+ * 
+ */
+
+// --- 静态配置区域 ---
+
+// 适配 Bettbox 自定义配置参数
+const Compatible_With_Bettbox = { ruleOptionsEnable: true };
+
+/**
+ * 自定义配置选项
+ * true = 启用
+ * false = 禁用
+ */
+const ruleOptionsEnable = {
+  // 基础策略组
+  手动选择: true, // 是否启用手动选择策略组
+  自动选择: true, // 是否启用自动选择策略组
+
+  // 以下为分流策略配置
+  净化拦截: true, // 广告与跟踪端点
+  Claude: true, // Anthropic 专用出口
+  Tiktok: true, // Tiktok
+  Twitter: true, // X（Twitter）平台
+  Telegram: true, // Telegram 平台
+  社交: true, // Signal / Line / Discord
+  流媒体: true, // 音视频平台
+  下载: true, // 境外网盘与开发端点
+  游戏: false, // 境外游戏服务
+  PayPal: false, // PayPal 风控出口
+  IBKR: false, // 盈透证券
+  Schwab: false, // 嘉信理财
+  iFast: false, // iFast
+  Crypto: false, // 加密货币平台
+  港新金融: false, // 港新银行与券商
+  国际银行: false, // 境外银行与支付
+  异地组网: false, // 远程互联
+  远控工具: false, // 远程控制与穿透
+
+  // 以下为非分流策略配置
+  FCM: true, // GoogleFCM服务
+  生成地区自动选择组: true, // 是否生成地区自动选择策略组
+  隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
+  生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
+  生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
+  分流组添加所有节点: false, // 是否为分流策略组添加所有节点
+  过滤低倍率节点: false, // 是否过滤低倍率节点
+  过滤高倍率节点: false, // 是否过滤高倍率节点
+  过滤非地区节点: true, // 是否过滤非地区节点
+  屏蔽代理QUIC流量: false, // 是否屏蔽非国内目标的 QUIC 流量
+  代理IPV4优先: false, // 是否将订阅节点统一为 IPv4 优先
+  代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先
+  IPv6总闸: false, // 是否开启 IPv6：顶层与 DNS 层联动翻转
+  链式代理: false, // 是否启用链式代理（自定义节点作为落地节点）
+};
+
+// 定义前置规则
+const prefixRules = [
+  // 私有网络直连
+  'RULE-SET,private,CN 直连',
+  'RULE-SET,private_ip,CN 直连,no-resolve',
+
+  // 国内直连
+  'RULE-SET,cn,CN 直连',
+  'RULE-SET,games_cn,CN 直连',
+  'RULE-SET,game_download_cn,CN 直连',
+  'RULE-SET,synology,CN 直连',
+  'RULE-SET,apple_cn,CN 直连',
+  'RULE-SET,microsoft_cn,CN 直连',
+  'DOMAIN,fsend.cn,CN 直连',
+  'DOMAIN,international-gfe.download.nvidia.com,CN 直连',
+  'DOMAIN-SUFFIX,ctaiot.com,CN 直连',
+];
+
+// 此处添加自定义节点，填入下方[]内（可选，留空则不生成“自建节点”策略组）
+// 自定义节点不参与节点过滤与 hosts 改写；与订阅节点（标准化后）重名时自动添加“自建-”前缀
+// 示例：
+// const customizeProxies = [
+//   {
+//     name: '自建-日本-01',
+//     type: 'vmess',
+//     server: '5.6.7.8',
+//     port: 443,
+//     uuid: 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+//     alterId: 0,
+//     cipher: 'auto',
+//     tls: true,
+//     servername: 'example.com',
+//     network: 'ws',
+//     'ws-opts': {
+//       path: '/path',
+//       headers: { Host: 'example.com' },
+//     },
+//   },
+// ];
+const customizeProxies = [];
+
+// 链式代理启用时，自定义节点的 dialer-proxy 引用目标
+const dialerProxyName = '链式中转';
+
+// 定义全局排除节点的正则表达式，用于排除非地区节点
+const excludeFilter =
+  /群|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|电报|无法|说明|提示|访问|支持|教程|关注|更新|作者|加入|超时|收藏|优惠|福利|邀请|好友|失联|选择|剩余|公益|发布|DIZTNA|通路|登录|禁止|定时|渠道|牢记|永久|余额|阁下|本站|刷新|导航|建议|重置|以下|过滤|⚠️|@|t\.me\/\+|\bexpire\b|\bhttps?:\/\/|\.com|\btraffic\b/iu;
+
+// 屏蔽代理QUIC流量
+const blockForeignQuic = [
+  'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT',
+];
+
+// 直连节点
+const directProxies = [
+  {
+    name: '🇨🇳 直连 | 仅IPv4',
+    type: 'direct',
+    'ip-version': 'ipv4',
+  },
+  {
+    name: '🇨🇳 直连 | 双栈',
+    type: 'direct',
+  },
+  {
+    name: '🇨🇳 直连 | IPv4优先',
+    type: 'direct',
+    'ip-version': 'ipv4-prefer',
+  },
+  {
+    name: '🇨🇳 直连 | IPv6优先',
+    type: 'direct',
+    'ip-version': 'ipv6-prefer',
+  },
+  {
+    name: '🇨🇳 直连 | 仅IPv6',
+    type: 'direct',
+    'ip-version': 'ipv6',
+  },
+];
+
+// 图标 URL 公共前缀
+const iconBaseUrl = 'https://cdn.jsdelivr.net/gh/aaANDkk/Qure_Style_SVG@main/icon/svg/';
+const myclashIconBaseUrl = 'https://cdn.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/';
+const oasisicIconBaseUrl = 'https://cdn.jsdelivr.net/gh/Hawaiine/Oasisic-Icons@main/icons/';
+
+// 规则集 URL 公共前缀
+const mgsBaseUrl = 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/';
+const mgiBaseUrl = 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/';
+const awaBaseUrl = 'https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/';
+const sukBaseUrl = 'https://cdn.jsdelivr.net/gh/SukkaLab/ruleset.skk.moe@master/Clash/';
+const accBaseUrl = 'https://cdn.jsdelivr.net/gh/Accademia/Additional_Rule_For_Clash@main/Bank/';
+const fakeIpFilterUrl = 'https://cdn.jsdelivr.net/gh/wwqgtxx/clash-rules@release/fakeip-filter.mrs';
+
+// 定义地区策略组
+const regionDefinitions = [
+  {
+    name: '香港',
+    flag: '🇭🇰',
+    regex: /🇭🇰|香港|(?<![A-Za-z])HKG?(?![A-Za-z])|hong\s*kong/i,
+    icon: `${iconBaseUrl}common/HK.svg`,
+  },
+  {
+    name: '新加坡',
+    flag: '🇸🇬',
+    regex: /🇸🇬|新加坡|狮城|(?<![A-Za-z])SGP?(?![A-Za-z])|singapore/i,
+    icon: `${iconBaseUrl}common/SG.svg`,
+  },
+  {
+    name: '台湾',
+    flag: '🇹🇼',
+    regex: /🇹🇼|台湾|台北|高雄|(?<![A-Za-z])TWN?(?![A-Za-z])|taiwan/i,
+    icon: `${iconBaseUrl}common/TW.svg`,
+  },
+  {
+    name: '美国',
+    flag: '🇺🇸',
+    regex:
+      /🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(?<![A-Za-z])USA?(?![A-Za-z])|america|united\s*states/i,
+    icon: `${iconBaseUrl}common/US.svg`,
+  },
+  {
+    name: '日本',
+    flag: '🇯🇵',
+    regex: /🇯🇵|日本|东京|大阪|京都|(?<![A-Za-z])JPN?(?![A-Za-z])|japan/i,
+    icon: `${iconBaseUrl}common/JP.svg`,
+  },
+  {
+    name: '韩国',
+    flag: '🇰🇷',
+    regex: /🇰🇷|韩国|韓國|首尔|首爾|(?<![A-Za-z])KOR?(?![A-Za-z])|korea|seoul/i,
+    icon: `${iconBaseUrl}common/KR.svg`,
+  },
+];
+
+// 定义倍率策略组
+const lowRateRegionName = '低倍率节点';
+const highRateRegionName = '高倍率节点';
+
+const rateRegionDefinitions = [
+  {
+    name: lowRateRegionName,
+    regex:
+      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0)|^(?!.*(?:客户端|软件)).*下载|低倍|免费|(?<![A-Za-z])free(?![A-Za-z])/i,
+    icon: `${iconBaseUrl}common/Available(1).svg`,
+  },
+  {
+    name: highRateRegionName,
+    regex:
+      /(?:[*×✕✖⨯⨉x](?:[2-9]\d*|[1-9]\d+)(?:\.\d+)?)|(?:(?<![\d.])(?:[2-9]\d*|[1-9]\d+)(?:\.\d+)?(?:倍|[*×✕✖⨯⨉x]))/i,
+    icon: `${iconBaseUrl}common/Global.svg`,
+  },
+];
+
+// 定义家宽（住宅/原生 IP）节点策略组
+const homeRegionName = '家宽节点';
+
+const homeRegionDefinitions = [
+  {
+    name: homeRegionName,
+    regex: /家宽|住宅|原生\s*IP|家庭宽带|\bISP\b|\bRES\b|residential/i,
+    icon: `${iconBaseUrl}common/Global.svg`,
+  },
+];
+
+// 全部策略组定义（地区 + 倍率 + 家宽），统一用于节点匹配与归类
+const allRegionDefinitions = [...regionDefinitions, ...rateRegionDefinitions, ...homeRegionDefinitions];
+
+// Rule Providers 通用配置
+const ruleProviderCommonDomain = {
+  type: 'http',
+  format: 'mrs',
+  interval: 86400,
+  proxy: 'DIRECT',
+  behavior: 'domain',
+};
+const ruleProviderCommonIpcidr = {
+  type: 'http',
+  format: 'mrs',
+  interval: 86400,
+  proxy: 'DIRECT',
+  behavior: 'ipcidr',
+};
+const ruleProviderCommonText = {
+  type: 'http',
+  format: 'text',
+  interval: 86400,
+  proxy: 'DIRECT',
+  behavior: 'domain',
+};
+const ruleProviderCommonTextClassical = {
+  type: 'http',
+  format: 'text',
+  interval: 86400,
+  proxy: 'DIRECT',
+  behavior: 'classical',
+};
+const ruleProviderCommonYamlClassical = {
+  type: 'http',
+  format: 'yaml',
+  interval: 86400,
+  proxy: 'DIRECT',
+  behavior: 'classical',
+};
+
+// 定义基础 Rule Providers
+const baseRuleProviders = {
+  cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}cn.mrs`,
+    path: './ruleset/cn.mrs',
+  },
+  cn_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}cn.mrs`,
+    path: './ruleset/cn_ip.mrs',
+  },
+  private: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}private.mrs`,
+    path: './ruleset/private.mrs',
+  },
+  private_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}private.mrs`,
+    path: './ruleset/private_ip.mrs',
+  },
+  fakeip_filter: {
+    ...ruleProviderCommonDomain,
+    url: fakeIpFilterUrl,
+    path: './ruleset/fakeip-filter.mrs',
+  },
+  apple_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple@cn.mrs`,
+    path: './ruleset/apple_cn.mrs',
+  },
+  microsoft_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}microsoft@cn.mrs`,
+    path: './ruleset/microsoft_cn.mrs',
+  },
+  douyin: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}douyin.mrs`,
+    path: './ruleset/douyin.mrs',
+  },
+  steam_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}steam@cn.mrs`,
+    path: './ruleset/steam_cn.mrs',
+  },
+  game_download_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-game-platforms-download@cn.mrs`,
+    path: './ruleset/game_download_cn.mrs',
+  },
+  games_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-games-cn.mrs`,
+    path: './ruleset/games_cn.mrs',
+  },
+  synology: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}synology.mrs`,
+    path: './ruleset/synology.mrs',
+  },
+  azure_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}azure@cn.mrs`,
+    path: './ruleset/azure_cn.mrs',
+  },
+  aws_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}aws-cn.mrs`,
+    path: './ruleset/aws_cn.mrs',
+  },
+  cloudflare_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}cloudflare-cn.mrs`,
+    path: './ruleset/cloudflare_cn.mrs',
+  },
+  category_bank_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-bank-cn.mrs`,
+    path: './ruleset/category_bank_cn.mrs',
+  },
+  category_securities_cn: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-securities-cn.mrs`,
+    path: './ruleset/category_securities_cn.mrs',
+  },
+  fake_ip_compat: {
+    type: 'inline',
+    behavior: 'domain',
+    payload: ['+.msftconnecttest.com', '+.msftncsi.com'],
+  },
+  remote_mesh: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}tailscale.mrs`,
+    path: './ruleset/remote_mesh.mrs',
+  },
+  remote_control: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-remote-control.mrs`,
+    path: './ruleset/remote_control.mrs',
+  },
+};
+
+// 策略组公共配置
+const groupBaseOption = {
+  timeout: 5000,
+  url: 'https://www.gstatic.com/generate_204',
+  'expected-status': 204,
+  'max-failed-times': 3,
+  'empty-fallback': 'REJECT',
+};
+
+// select策略组通用配置
+const selectBaseOption = {
+  ...groupBaseOption,
+  type: 'select',
+};
+
+// url-test策略组通用配置
+const urlTestBaseOption = {
+  ...groupBaseOption,
+  type: 'url-test',
+  interval: 600,
+  lazy: true,
+  tolerance: 50,
+  'exclude-type': 'DIRECT',
+  icon: `${iconBaseUrl}common/Auto.svg`,
+  hidden: true,
+};
+
+// 定义基础策略组
+const baseGroups = [
+  {
+    name: '手动选择',
+    baseOption: selectBaseOption,
+    includeAll: true,
+    rejectFirst: true,
+    icon: `${iconBaseUrl}common/Static.svg`,
+  },
+  {
+    name: '自动选择',
+    baseOption: urlTestBaseOption,
+    includeAll: true,
+    icon: `${iconBaseUrl}common/Auto.svg`,
+  },
+];
+
+// 定义分流策略组配置
+const serviceConfigs = [
+  ...baseGroups,
+  {
+    name: 'FCM',
+    baseOption: selectBaseOption,
+    direct: true,
+    directFirst: true,
+    providers: {
+  googlefcm: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}googlefcm.mrs`,
+    path: './ruleset/googlefcm.mrs',
+  },
+    },
+    icon: `${myclashIconBaseUrl}Fcm.svg`,
+    rules: [
+      'RULE-SET,googlefcm,FCM',
+    ],
+  },
+  {
+    name: '净化拦截',
+    baseOption: selectBaseOption,
+    reject: true,
+    priority: true,
+    providers: {
+  ads_awavenue: {
+    ...ruleProviderCommonDomain,
+    url: `${awaBaseUrl}AWAvenue-Ads-Rule-Clash-No.Unwelcome.mrs`,
+    path: './ruleset/ads_awavenue.mrs',
+  },
+    },
+    icon: `${myclashIconBaseUrl}AdBlock.svg`,
+    rules: [
+      'RULE-SET,ads_awavenue,净化拦截',
+    ],
+  },
+  {
+    name: 'Claude',
+    baseOption: selectBaseOption,
+    rejectFirst: true,
+    providers: {
+  anthropic: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}anthropic.mrs`,
+    path: './ruleset/anthropic.mrs',
+  },
+  anthropic_core: {
+    type: 'inline',
+    behavior: 'domain',
+    payload: [
+      '+.anthropic.com',
+      '+.claude.ai',
+    ],
+  },
+    },
+    icon: `${iconBaseUrl}common/Anthropic.svg`,
+    rules: [
+      'RULE-SET,anthropic,Claude',
+      'RULE-SET,anthropic_core,Claude',
+    ],
+  },
+  {
+    name: 'AI',
+    baseOption: selectBaseOption,
+    alwaysOn: true,
+    providers: {
+  ai_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-ai-!cn.mrs`,
+    path: './ruleset/ai_foreign.mrs',
+  },
+  tech_forums: {
+    type: 'inline',
+    behavior: 'domain',
+    payload: [
+      '+.v2ex.com',
+      '+.v2ex.co',
+      '+.linux.do',
+      '+.ldstatic.com',
+      '+.linuxdo.org',
+      '+.nodeseek.com',
+      '+.nodeseek.org',
+      '+.deepflood.com',
+      '+.nodeget.com',
+      '+.nodeimage.com',
+      '+.nodequality.com',
+      '+.nodehatch.com',
+      '+.seek.li',
+      '+.22112211.xyz',
+      '+.right.com.cn',
+      '+.naixi.net',
+      '+.naixi.org',
+      'naixicdn.trafficmanager.net',
+      'naixi.trafficmanager.net',
+      '+.hostloc.com',
+      '+.1point3acres.com',
+    ],
+  },
+    },
+    icon: `${iconBaseUrl}common/Antigravity.svg`,
+    rules: [
+      'RULE-SET,ai_foreign,AI',
+      'RULE-SET,tech_forums,AI',
+    ],
+  },
+  {
+    name: 'Google',
+    baseOption: selectBaseOption,
+    alwaysOn: true,
+    providers: {
+  google: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}google.mrs`,
+    path: './ruleset/google.mrs',
+  },
+  google_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}google.mrs`,
+    path: './ruleset/google_ip.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Google.svg`,
+    rules: [
+      'RULE-SET,google,Google',
+    ],
+    ipRules: [
+      'RULE-SET,google_ip,Google',
+    ],
+  },
+  {
+    name: 'Meta',
+    baseOption: selectBaseOption,
+    alwaysOn: true,
+    providers: {
+  meta: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}meta.mrs`,
+    path: './ruleset/meta.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Meta.svg`,
+    rules: [
+      'RULE-SET,meta,Meta',
+    ],
+  },
+  {
+    name: 'Microsoft',
+    baseOption: selectBaseOption,
+    alwaysOn: true,
+    direct: true,
+    providers: {
+  microsoft: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}microsoft.mrs`,
+    path: './ruleset/microsoft.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Microsoft.svg`,
+    rules: [
+      'RULE-SET,microsoft,Microsoft',
+    ],
+  },
+  {
+    name: 'Apple',
+    baseOption: selectBaseOption,
+    alwaysOn: true,
+    direct: true,
+    providers: {
+  apple: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple.mrs`,
+    path: './ruleset/apple.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Apple%281%29.svg`,
+    rules: [
+      'RULE-SET,apple,Apple',
+    ],
+  },
+  {
+    name: 'Tiktok',
+    baseOption: selectBaseOption,
+    providers: {
+  tiktok: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}tiktok@!cn.mrs`,
+    path: './ruleset/tiktok.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/TikTok.svg`,
+    rules: [
+      'RULE-SET,tiktok,Tiktok',
+    ],
+  },
+  {
+    name: 'PayPal',
+    baseOption: selectBaseOption,
+    providers: {
+  paypal: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}paypal.mrs`,
+    path: './ruleset/paypal.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/PayPal.svg`,
+    rules: [
+      'RULE-SET,paypal,PayPal',
+    ],
+  },
+  {
+    name: 'Twitter',
+    baseOption: selectBaseOption,
+    providers: {
+  twitter: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}twitter.mrs`,
+    path: './ruleset/twitter.mrs',
+  },
+  twitter_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}twitter.mrs`,
+    path: './ruleset/twitter_ip.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/X(1).svg`,
+    rules: [
+      'RULE-SET,twitter,Twitter',
+    ],
+    ipRules: [
+      'RULE-SET,twitter_ip,Twitter',
+    ],
+  },
+  {
+    name: 'Telegram',
+    baseOption: selectBaseOption,
+    providers: {
+  telegram: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}telegram.mrs`,
+    path: './ruleset/telegram.mrs',
+  },
+  telegram_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}telegram.mrs`,
+    path: './ruleset/telegram_ip.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/TelegramX.svg`,
+    rules: [
+      'RULE-SET,telegram,Telegram',
+    ],
+    ipRules: [
+      'RULE-SET,telegram_ip,Telegram',
+    ],
+  },
+  {
+    name: 'IBKR',
+    baseOption: selectBaseOption,
+    passFirst: true,
+    providers: {
+  ibkr: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}ibkr.mrs`,
+    path: './ruleset/ibkr.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Bitcoin.svg`,
+    rules: [
+      'RULE-SET,ibkr,IBKR',
+    ],
+  },
+  {
+    name: 'Schwab',
+    baseOption: selectBaseOption,
+    passFirst: true,
+    providers: {
+  schwab: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}schwab.mrs`,
+    path: './ruleset/schwab.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Bitcoin.svg`,
+    rules: [
+      'RULE-SET,schwab,Schwab',
+    ],
+  },
+  {
+    name: 'iFast',
+    baseOption: selectBaseOption,
+    passFirst: true,
+    providers: {
+  ifast: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}ifast.mrs`,
+    path: './ruleset/ifast.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Bitcoin.svg`,
+    rules: [
+      'RULE-SET,ifast,iFast',
+    ],
+  },
+  {
+    name: 'Crypto',
+    baseOption: selectBaseOption,
+    providers: {
+  cryptocurrency: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-cryptocurrency.mrs`,
+    path: './ruleset/cryptocurrency.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Bitcoin.svg`,
+    rules: [
+      'RULE-SET,cryptocurrency,Crypto',
+    ],
+  },
+  {
+    name: '港新金融',
+    baseOption: selectBaseOption,
+    passFirst: true,
+    providers: {
+  futu: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}futu.mrs`,
+    path: './ruleset/futu.mrs',
+  },
+  itiger: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}itiger.mrs`,
+    path: './ruleset/itiger.mrs',
+  },
+  longbridge: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}longbridge.mrs`,
+    path: './ruleset/longbridge.mrs',
+  },
+  hsbc: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}hsbc.mrs`,
+    path: './ruleset/hsbc.mrs',
+  },
+  standardchartered: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}standardchartered.mrs`,
+    path: './ruleset/standardchartered.mrs',
+  },
+  BankHK: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankHK.yaml`,
+    path: './ruleset/BankHK.yaml',
+  },
+  BankSG: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankSG.yaml`,
+    path: './ruleset/BankSG.yaml',
+  },
+    },
+    icon: `${iconBaseUrl}common/HSBC.svg`,
+    rules: [
+      'RULE-SET,futu,港新金融',
+      'RULE-SET,itiger,港新金融',
+      'RULE-SET,longbridge,港新金融',
+      'RULE-SET,hsbc,港新金融',
+      'RULE-SET,standardchartered,港新金融',
+      'RULE-SET,BankHK,港新金融',
+      'RULE-SET,BankSG,港新金融',
+    ],
+  },
+  {
+    name: '国际银行',
+    baseOption: selectBaseOption,
+    passFirst: true,
+    providers: {
+  stripe: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}stripe.mrs`,
+    path: './ruleset/stripe.mrs',
+  },
+  wise: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}wise.mrs`,
+    path: './ruleset/wise.mrs',
+  },
+  BankUS: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankUS.yaml`,
+    path: './ruleset/BankUS.yaml',
+  },
+  BankUK: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankUK.yaml`,
+    path: './ruleset/BankUK.yaml',
+  },
+  BankDE: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankDE.yaml`,
+    path: './ruleset/BankDE.yaml',
+  },
+  BankFR: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankFR.yaml`,
+    path: './ruleset/BankFR.yaml',
+  },
+  BankNL: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankNL.yaml`,
+    path: './ruleset/BankNL.yaml',
+  },
+  BankJP: {
+    ...ruleProviderCommonYamlClassical,
+    url: `${accBaseUrl}BankJP.yaml`,
+    path: './ruleset/BankJP.yaml',
+  },
+    },
+    icon: `${iconBaseUrl}common/Global.svg`,
+    rules: [
+      'RULE-SET,stripe,国际银行',
+      'RULE-SET,wise,国际银行',
+      'RULE-SET,BankUS,国际银行',
+      'RULE-SET,BankUK,国际银行',
+      'RULE-SET,BankDE,国际银行',
+      'RULE-SET,BankFR,国际银行',
+      'RULE-SET,BankNL,国际银行',
+      'RULE-SET,BankJP,国际银行',
+    ],
+  },
+  {
+    name: '社交',
+    baseOption: selectBaseOption,
+    providers: {
+  signal: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}signal.mrs`,
+    path: './ruleset/signal.mrs',
+  },
+  line: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}line.mrs`,
+    path: './ruleset/line.mrs',
+  },
+  discord: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}discord.mrs`,
+    path: './ruleset/discord.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Line.svg`,
+    rules: [
+      'RULE-SET,signal,社交',
+      'RULE-SET,line,社交',
+      'RULE-SET,discord,社交',
+    ],
+  },
+  {
+    name: '流媒体',
+    baseOption: selectBaseOption,
+    providers: {
+  youtube: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}youtube.mrs`,
+    path: './ruleset/youtube.mrs',
+  },
+  apple_tvplus: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple_tvplus.mrs`,
+    path: './ruleset/apple_tvplus.mrs',
+  },
+  apple_music: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple_music.mrs`,
+    path: './ruleset/apple_music.mrs',
+  },
+  netflix: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}netflix.mrs`,
+    path: './ruleset/netflix.mrs',
+  },
+  netflix_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}netflix.mrs`,
+    path: './ruleset/netflix_ip.mrs',
+  },
+  disney: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}disney.mrs`,
+    path: './ruleset/disney.mrs',
+  },
+  hbo: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}hbo.mrs`,
+    path: './ruleset/hbo.mrs',
+  },
+  primevideo: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}primevideo.mrs`,
+    path: './ruleset/primevideo.mrs',
+  },
+  spotify: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}spotify.mrs`,
+    path: './ruleset/spotify.mrs',
+  },
+  twitch: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}twitch.mrs`,
+    path: './ruleset/twitch.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/YouTube.svg`,
+    rules: [
+      'RULE-SET,youtube,流媒体',
+      'RULE-SET,apple_tvplus,流媒体',
+      'RULE-SET,apple_music,流媒体',
+      'RULE-SET,netflix,流媒体',
+      'RULE-SET,disney,流媒体',
+      'RULE-SET,hbo,流媒体',
+      'RULE-SET,primevideo,流媒体',
+      'RULE-SET,spotify,流媒体',
+      'RULE-SET,twitch,流媒体',
+    ],
+    ipRules: [
+      'RULE-SET,netflix_ip,流媒体',
+    ],
+  },
+  {
+    name: '下载',
+    baseOption: selectBaseOption,
+    providers: {
+  netdisk_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-netdisk-!cn.mrs`,
+    path: './ruleset/netdisk_foreign.mrs',
+  },
+  download_sukka_domain: {
+    ...ruleProviderCommonText,
+    url: `${sukBaseUrl}domainset/download.txt`,
+    path: './ruleset/download_sukka_domain.txt',
+  },
+  download_sukka_classical: {
+    ...ruleProviderCommonTextClassical,
+    url: `${sukBaseUrl}non_ip/download.txt`,
+    path: './ruleset/download_sukka_classical.txt',
+  },
+    },
+    icon: `${iconBaseUrl}common/PikPak.svg`,
+    rules: [
+      'RULE-SET,netdisk_foreign,下载',
+      'RULE-SET,download_sukka_domain,下载',
+      'RULE-SET,download_sukka_classical,下载',
+    ],
+  },
+  {
+    name: '游戏',
+    baseOption: selectBaseOption,
+    providers: {
+  games_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-games-!cn.mrs`,
+    path: './ruleset/games_foreign.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Game.svg`,
+    rules: [
+      'RULE-SET,games_foreign,游戏',
+    ],
+  },
+  {
+    name: '异地组网',
+    baseOption: selectBaseOption,
+    directFirst: true,
+    rejectLast: true,
+    icon: `${iconBaseUrl}common/Tailscale.svg`,
+    rules: [
+      'RULE-SET,remote_mesh,异地组网',
+    ],
+  },
+  {
+    name: '远控工具',
+    baseOption: selectBaseOption,
+    directFirst: true,
+    rejectLast: true,
+    providers: {
+  remote_tunnel: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-proxy-tunnels.mrs`,
+    path: './ruleset/remote_tunnel.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/TeamViewer.svg`,
+    rules: [
+      'RULE-SET,remote_control,远控工具',
+      'RULE-SET,remote_tunnel,远控工具',
+    ],
+  },
+];
+
+/**
+ * 适配 Bettbox 策略组开关
+ * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组。
+ */
+Compatible_With_Bettbox.policyGroupOptions = serviceConfigs.filter((svc) => !svc.alwaysOn).map((svc) => svc.name);
+
+// ---节点过滤、重命名及验证---
+
+/**
+ * 零宽/不可见字符：部分机场会在节点名中逐字符插入这类字符（如 H\u200BK），会打断地区、倍率等正则匹配。
+ *
+ * 刻意排除三类「有语义」的字符，避免误伤：
+ * - U+200C / U+200D（ZWNJ / ZWJ）：参与连字与 emoji 组合，删掉会改变字形；
+ * - U+FE00–U+FE0F 及 U+E0100–U+E01EF（变体选择符）：控制 emoji 呈现方式。
+ * 其余零宽/不可见字符不含任何语义，只用于干扰匹配，可安全忽略。
+ */
+const invisibleCharsRegex = /[\u00AD\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u115F\u1160\u3164\uFFA0]/g;
+
+/**
+ * 取节点名「可用于匹配」的形式：剥离零宽/不可见字符
+ */
+function toMatchableName(name) {
+  return typeof name === 'string' ? name.replace(invisibleCharsRegex, '') : name;
+}
+
+/**
+ * 节点匹配缓存，避免重复执行正则
+ */
+const regionMatchCache = new Map();
+function getMatchedRegions(proxyName) {
+  if (regionMatchCache.has(proxyName)) {
+    return regionMatchCache.get(proxyName);
+  }
+
+  const matchableName = toMatchableName(proxyName);
+  const regions = allRegionDefinitions.filter((region) => region.regex.test(matchableName));
+  regionMatchCache.set(proxyName, regions);
+
+  return regions;
+}
+
+/**
+ * 标准化节点名称：补全地区国旗、折叠多余空格，并预缓存匹配结果
+ */
+const flagRegex = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
+function normalizeProxyName(proxy) {
+  const originalName = proxy.name;
+
+  const flag = originalName.match(flagRegex)?.[0];
+
+  const nameWithoutFlag = (flag ? originalName.replace(flag, '') : originalName).replace(/\s+/g, ' ').trim();
+
+  const matchedRegions = getMatchedRegions(originalName);
+
+  const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag;
+
+  const normalizedName = regionFlag ? `${regionFlag} ${nameWithoutFlag}` : nameWithoutFlag;
+
+  if (normalizedName !== originalName) {
+    regionMatchCache.set(normalizedName, matchedRegions);
+  }
+
+  return normalizedName === originalName ? proxy : { ...proxy, name: normalizedName };
+}
+
+/**
+ * 修复 dialer-proxy 引用：目标被重命名则更新，被移除或不存在则删除引用
+ */
+function fixDialerProxy(proxy, renameMap, normalizedProxyNames) {
+  const target = proxy['dialer-proxy'];
+  if (!target) return proxy;
+
+  if (renameMap.has(target)) {
+    return { ...proxy, 'dialer-proxy': renameMap.get(target) };
+  }
+
+  if (normalizedProxyNames.has(target)) {
+    return proxy;
+  }
+
+  const copy = { ...proxy };
+  delete copy['dialer-proxy'];
+  return copy;
+}
+
+/**
+ * 读取代理 IP 版本偏好：仅其中一个开关开启时返回对应偏好，
+ * 同时开启或同时关闭时返回 null（不应用任何偏好，节点保持原样）
+ */
+function getIpVersionPreference() {
+  const ipv4PreferEnabled = ruleOptionsEnable.代理IPV4优先;
+  const ipv6PreferEnabled = ruleOptionsEnable.代理IPV6优先;
+
+  if (ipv4PreferEnabled && !ipv6PreferEnabled) return 'ipv4-prefer';
+  if (ipv6PreferEnabled && !ipv4PreferEnabled) return 'ipv6-prefer';
+  return null;
+}
+
+/**
+ * 过滤并标准化节点：剔除内置/信息节点、按配置过滤、去重、修复 dialer-proxy 引用，空列表时抛错
+ */
+function filterAndNormalizeProxies(config) {
+  regionMatchCache.clear();
+
+  const filterLowRateProxiesEnabled = ruleOptionsEnable.过滤低倍率节点;
+  const filterHighRateProxiesEnabled = ruleOptionsEnable.过滤高倍率节点;
+  const filterNonRegionProxiesEnabled = ruleOptionsEnable.过滤非地区节点;
+
+  const lowRateRegex = filterLowRateProxiesEnabled
+    ? rateRegionDefinitions.find((r) => r.name === lowRateRegionName)?.regex
+    : null;
+  const highRateRegex = filterHighRateProxiesEnabled
+    ? rateRegionDefinitions.find((r) => r.name === highRateRegionName)?.regex
+    : null;
+
+  const originalProxies = config.proxies || [];
+
+  const filteredRawProxies = originalProxies.filter((proxy) => {
+    const type = String(proxy.type ?? '').toLowerCase();
+    if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
+
+    const matchableName = toMatchableName(proxy.name);
+
+    if (lowRateRegex?.test(matchableName) || highRateRegex?.test(matchableName)) return false;
+
+    if (!filterNonRegionProxiesEnabled) return true;
+
+    const isRegionProxy = getMatchedRegions(proxy.name).some((region) => regionDefinitions.includes(region));
+
+    return isRegionProxy || !excludeFilter.test(matchableName);
+  });
+
+  const renameMap = new Map();
+  const normalizedProxies = [];
+  const uniqueNames = new Set();
+
+  for (const rawProxy of filteredRawProxies) {
+    const normalized = normalizeProxyName(rawProxy);
+    if (normalized.name !== rawProxy.name) {
+      renameMap.set(rawProxy.name, normalized.name);
+    }
+    if (!uniqueNames.has(normalized.name)) {
+      uniqueNames.add(normalized.name);
+      normalizedProxies.push(normalized);
+    }
+  }
+
+  const normalizedProxyNames = new Set(normalizedProxies.map((p) => p.name));
+
+  const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, normalizedProxyNames));
+
+  if (!filteredProxies.length) {
+    throw new Error('配置文件中未找到任何代理节点，请使用机场提供的配置文件进行覆写');
+  }
+
+  const ipVersionPreference = getIpVersionPreference();
+  if (ipVersionPreference) {
+    return filteredProxies.map((proxy) =>
+      proxy['ip-version'] === ipVersionPreference ? proxy : { ...proxy, 'ip-version': ipVersionPreference },
+    );
+  }
+
+  return filteredProxies;
+}
+
+// ---构建地区组和倍率组---
+
+/**
+ * 构建地区策略组，可附带自动选择组
+ */
+function createRegionGroup(name, icon, proxies, lowAutoProxies = null) {
+  const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+  const urlTestName = `${name}-auto`;
+  const lowAutoName = `${name}-low-auto`;
+  const hasLowAuto = Array.isArray(lowAutoProxies) && lowAutoProxies.length > 0;
+
+  const groups = [
+    {
+      ...selectBaseOption,
+      name,
+      icon,
+      proxies: [
+        ...proxies,
+        ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),
+        ...(hasLowAuto ? [lowAutoName] : []),
+      ],
+      hidden: hideManualSelectGroupEnabled,
+    },
+  ];
+
+  if (generateRegionAutoSelectEnabled) {
+    groups.push({
+      ...urlTestBaseOption,
+      name: urlTestName,
+      proxies,
+    });
+  }
+
+  if (hasLowAuto) {
+    groups.push({
+      ...urlTestBaseOption,
+      name: lowAutoName,
+      icon: `${iconBaseUrl}common/Available(1).svg`,
+      proxies: lowAutoProxies,
+    });
+  }
+
+  return groups;
+}
+
+/**
+ * 将节点按地区/倍率归类，构建地区策略组、倍率策略组与“其他节点”组
+ */
+function buildRegionGroups(filteredProxies, customProxies) {
+  const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
+  const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
+
+  const regionGroups = Object.fromEntries(allRegionDefinitions.map(({ name }) => [name, []]));
+  const otherProxies = [];
+
+  for (const proxy of [...filteredProxies, ...customProxies]) {
+    const matchedRegions = getMatchedRegions(proxy.name);
+    const isRegionProxy = matchedRegions.some((region) => regionDefinitions.includes(region));
+
+    for (const region of matchedRegions) {
+      regionGroups[region.name].push(proxy.name);
+    }
+
+    if (!isRegionProxy) {
+      otherProxies.push(proxy.name);
+    }
+  }
+
+  // 低倍率节点池：节点归类阶段已按全部定义填充，不受“生成高低倍率组”开关影响
+  const lowRateNames = new Set(regionGroups[lowRateRegionName]);
+
+  const generatedRegionGroups = allRegionDefinitions
+    .filter(
+      (r) =>
+        regionGroups[r.name].length > 0 &&
+        (generateRateGroupEnabled || !rateRegionDefinitions.includes(r)) &&
+        (generateHomeGroupEnabled || !homeRegionDefinitions.includes(r)),
+    )
+    .flatMap((r) => {
+      // 仅地理地区生成 low-auto，避免倍率/家宽等功能组套娃
+      const lowAutoProxies = regionDefinitions.includes(r)
+        ? regionGroups[r.name].filter((name) => lowRateNames.has(name))
+        : null;
+      return createRegionGroup(r.name, r.icon, regionGroups[r.name], lowAutoProxies);
+    });
+
+  if (otherProxies.length > 0) {
+    generatedRegionGroups.push(...createRegionGroup('其他节点', `${iconBaseUrl}common/Global.svg`, otherProxies));
+  }
+
+  return generatedRegionGroups;
+}
+
+// ---构建自定义节点组---
+
+/**
+ * 处理自定义节点：标准化名称、与订阅节点重名时添加“自建-”前缀、内部去重，
+ * 并构建“自建节点”策略组。
+ * 自定义节点不参与订阅节点过滤，也不参与 hosts 改写及 DNS 域名处理。
+ */
+function buildCustomizeGroups(filteredProxies, customizeList = customizeProxies) {
+  const chainEnabled = ruleOptionsEnable.链式代理;
+
+  if (!customizeList.length) {
+    if (chainEnabled) {
+      throw new Error('启用失败，请在脚本中添加自定义节点后尝试');
+    }
+    return { customProxies: [], customProxyNames: [], customGroup: null };
+  }
+
+  const usedNames = new Set(filteredProxies.map((p) => p.name));
+  const customPrefix = '自建-';
+  const customProxies = [];
+
+  for (const proxy of customizeList) {
+    const normalized = normalizeProxyName(proxy);
+    let name = normalized.name;
+    while (usedNames.has(name)) {
+      name = normalizeProxyName({ name: `${customPrefix}${name}` }).name.replace(`${customPrefix} `, customPrefix);
+    }
+    usedNames.add(name);
+
+    let customProxy = name === normalized.name ? normalized : { ...normalized, name };
+    if (chainEnabled && customProxy['dialer-proxy'] !== dialerProxyName) {
+      customProxy = { ...customProxy, 'dialer-proxy': dialerProxyName };
+    }
+    customProxies.push(customProxy);
+  }
+
+  const customProxyNames = customProxies.map((p) => p.name);
+
+  const customGroup = {
+    ...selectBaseOption,
+    name: chainEnabled ? '链式落地' : '自建节点',
+    proxies: customProxyNames,
+    icon: `${iconBaseUrl}Server.svg`,
+  };
+
+  return {
+    customProxies,
+    customProxyNames,
+    customGroup,
+  };
+}
+
+// ---构建基础策略组和分流策略组---
+
+/**
+ * 构建基础/分流策略组/部分节点组、GLOBAL 组与规则集，并汇总分流规则
+ */
+function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customizeInfo) {
+  const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
+  const chainEnabled = ruleOptionsEnable.链式代理;
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+
+  const functionalGroups = [];
+  const functionalRules = [];
+  const functionalIpRules = [];
+  const priorityRules = [];
+  const finalRuleProviders = { ...baseRuleProviders };
+
+  const { customProxyNames = [], customGroup = null } = customizeInfo || {};
+  const filteredProxyNames = filteredProxies.map((p) => p.name);
+  const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
+  const groupNamesOfSelect = generatedRegionGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
+  const customGroupNames = customGroup ? [customGroup.name] : [];
+
+  const chainGroup =
+    chainEnabled && customGroup
+      ? {
+          ...selectBaseOption,
+          name: dialerProxyName,
+          proxies: filteredProxyNames,
+          icon: `${iconBaseUrl}common/Global.svg`,
+        }
+      : null;
+
+  functionalGroups.push({
+    ...selectBaseOption,
+    name: '默认代理',
+    proxies: [...groupNamesOfSelect, ...baseGroupNames, ...customGroupNames],
+    icon: `${iconBaseUrl}common/Proxy.svg`,
+  });
+
+  for (const svc of serviceConfigs) {
+    if (!svc.alwaysOn && !ruleOptionsEnable[svc.name]) continue;
+
+    (svc.priority ? priorityRules : functionalRules).push(...(svc.rules || []));
+    functionalIpRules.push(...(svc.ipRules || []));
+    Object.assign(finalRuleProviders, svc.providers || {});
+  }
+
+  const cnDirectGroup = {
+    ...selectBaseOption,
+    name: 'CN 直连',
+    proxies: directProxies.map((p) => p.name),
+    icon: `${iconBaseUrl}common/CN.svg`,
+  };
+
+  const fallbackGroup = {
+    ...selectBaseOption,
+    name: '漏网之鱼',
+    proxies: ['默认代理', ...customGroupNames, ...baseGroupNames, ...groupNamesOfSelect],
+    icon: `${iconBaseUrl}common/Stack.svg`,
+  };
+
+  for (const svc of serviceConfigs) {
+    if (!svc.alwaysOn && !ruleOptionsEnable[svc.name]) continue;
+
+    const rejectPrefix = svc.rejectFirst ? ['REJECT'] : [];
+    const rejectLastPrefix = svc.rejectLast ? ['REJECT'] : [];
+    const passPrefix = svc.passFirst ? ['PASS'] : [];
+    const groupProxies = svc.includeAll
+      ? [...rejectPrefix, ...allProxiesNames]
+      : svc.reject
+        ? ['REJECT', 'REJECT-DROP', 'PASS', 'DIRECT']
+        : [
+            ...passPrefix,
+            ...rejectPrefix,
+            ...(svc.directFirst ? ['CN 直连'] : []),
+            '默认代理',
+            ...customGroupNames,
+            ...baseGroupNames,
+            ...groupNamesOfSelect,
+            ...(addAllNodesToServiceGroupsEnabled ? allProxiesNames : []),
+            ...(svc.direct && !svc.directFirst ? ['CN 直连'] : []),
+            ...rejectLastPrefix,
+          ];
+
+    const selected = groupProxies.includes(svc.defaultSelected) ? svc.defaultSelected : undefined;
+
+    functionalGroups.push({
+      ...svc.baseOption,
+      name: svc.name,
+      ...(svc.icon && { icon: svc.icon }),
+      proxies: groupProxies,
+      ...(selected !== undefined && { 'default-selected': selected }),
+    });
+
+    if (svc.name === 'FCM') functionalGroups.push(cnDirectGroup);
+  }
+
+  functionalGroups.push(fallbackGroup);
+
+  const globalGroup = {
+    ...selectBaseOption,
+    name: 'GLOBAL',
+    proxies: [
+      ...functionalGroups.map((g) => g.name),
+      ...customGroupNames,
+      ...(chainGroup ? [chainGroup.name] : []),
+      ...generatedRegionGroups.filter((g) => !g.name.endsWith('-low-auto')).map((g) => g.name),
+    ],
+    icon: `${iconBaseUrl}common/Global.svg`,
+  };
+
+  return {
+    globalGroup,
+    functionalGroups,
+    functionalRules,
+    functionalIpRules,
+    priorityRules,
+    finalRuleProviders,
+    chainGroup,
+  };
+}
+
+// ---dns和hosts相关处理---
+
+// 常见的公共 DNS，用于过滤订阅中的公共 DNS
+const commonDnsList = [
+  // ==================== 国内 ====================
+
+  // 阿里 AliDNS（阿里云）
+  '223.5.5.5',
+  '223.6.6.6',
+  '2400:3200::1',
+  '2400:3200:baba::1',
+  'alidns',
+
+  // 腾讯 DNSPod（腾讯云）
+  '119.29.29.29',
+  '119.28.28.28',
+  '182.254.116.116',
+  '182.254.118.118',
+  '1.12.12.12',
+  '120.53.53.53',
+  '2402:4e00::',
+  '2402:4e00:1::',
+  'doh.pub',
+  'dot.pub',
+  'dns.pub',
+  'dnspod',
+
+  // 114DNS（南京信风）
+  '114.114.114.114',
+  '114.114.115.115',
+  '114.114.114.119',
+  '114.114.115.119',
+  '114.114.114.110',
+  '114.114.115.110',
+
+  // 百度 BaiduDNS
+  '180.76.76.76',
+  '2400:da00::6666',
+  'dns.baidu',
+
+  // CNNIC SDNS（中国互联网络信息中心）
+  '1.2.4.8',
+  '210.2.4.8',
+  '2001:dc7:1000::1',
+  'cnnic',
+
+  // 360 安全 DNS
+  '101.226.4.6',
+  '218.30.118.6',
+  '123.125.81.6',
+  '140.207.198.6',
+  '2400:8800:1::6',
+  '2400:8800:2::6',
+  'doh.360',
+  'dot.360',
+  'dns.360',
+
+  // 火山引擎（字节跳动）
+  '180.184.1.1',
+  '180.184.2.2',
+
+  // OneDNS（微步在线，拦截版/纯净版/家庭版）
+  '117.50.11.11',
+  '117.50.22.22',
+  '52.80.66.66',
+  '117.50.10.10',
+  '52.80.52.52',
+  '117.50.60.30',
+  '52.80.60.30',
+  '2400:7fc0:849e:200::4',
+  '2404:c2c0:85d8:901::4',
+  '2400:7fc0:849e:200::8',
+  '2404:c2c0:85d8:901::8',
+  'onedns.net',
+
+  // 清华大学 TUNA
+  '101.6.6.6',
+  '2001:da8::666',
+
+  // 下一代互联网国家工程中心（IPv6 公共 DNS）
+  '240c::6666',
+  '240c::6644',
+
+  // 中国科学技术大学（教育网防污染）
+  '202.141.162.123',
+  '202.141.178.13',
+
+  // Quad101（TWNIC，中国台湾）
+  '101.101.101.101',
+  '101.102.103.104',
+  '2001:de4::101',
+  '2001:de4::102',
+  'quad101',
+  'twnic',
+
+  // ==================== 国外 ====================
+
+  // Cloudflare
+  '1.1.1.1',
+  '1.0.0.1',
+  '1.1.1.2',
+  '1.0.0.2',
+  '1.1.1.3',
+  '1.0.0.3',
+  '2606:4700:4700::1111',
+  '2606:4700:4700::1001',
+  '2606:4700:4700::1112',
+  '2606:4700:4700::1002',
+  '2606:4700:4700::1113',
+  '2606:4700:4700::1003',
+  'dns.cloudflare',
+  'cloudflare-dns',
+  'one.one.one.one',
+
+  // Google Public DNS
+  '8.8.8.8',
+  '8.8.4.4',
+  '2001:4860:4860::8888',
+  '2001:4860:4860::8844',
+  '2001:4860:4860::6464',
+  '2001:4860:4860::64',
+  'dns.google',
+
+  // Quad9（推荐 Secure / Secured / Unsecured / ECS）
+  '9.9.9.9',
+  '9.9.9.10',
+  '9.9.9.11',
+  '149.112.112.9',
+  '149.112.112.10',
+  '149.112.112.11',
+  '149.112.112.112',
+  '2620:fe::fe',
+  '2620:fe::9',
+  '2620:fe::10',
+  '2620:fe::11',
+  'quad9',
+
+  // Cisco OpenDNS（含 FamilyShield/DoH）
+  '208.67.222.222',
+  '208.67.220.220',
+  '208.67.222.123',
+  '208.67.220.123',
+  '146.112.41.2',
+  '146.112.41.3',
+  '146.112.41.4',
+  '146.112.41.5',
+  '2620:119:35::35',
+  '2620:119:53::53',
+  '2620:119:35::123',
+  '2620:119:53::123',
+  '2620:119:fc::2',
+  '2620:119:fc::3',
+  '2620:119:fc::4',
+  '2620:119:fc::5',
+  '2620:0:ccc::2',
+  '2620:0:ccd::2',
+  'opendns',
+
+  // AdGuard DNS（含家庭版/无过滤版）
+  '94.140.14.14',
+  '94.140.15.15',
+  '94.140.14.15',
+  '94.140.15.16',
+  '94.140.14.140',
+  '94.140.14.141',
+  '2a10:50c0::ad1:ff',
+  '2a10:50c0::ad2:ff',
+  '2a10:50c0::bad1:ff',
+  '2a10:50c0::bad2:ff',
+  '2a10:50c0::1:ff',
+  '2a10:50c0::2:ff',
+  'adguard',
+
+  // Control D（免费解析 0-5 档 + DoH/DoT 引导端点）
+  '76.76.2.0',
+  '76.76.2.1',
+  '76.76.2.2',
+  '76.76.2.3',
+  '76.76.2.4',
+  '76.76.2.5',
+  '76.76.2.11',
+  '76.76.10.0',
+  '76.76.10.1',
+  '76.76.10.2',
+  '76.76.10.3',
+  '76.76.10.4',
+  '76.76.10.5',
+  '76.76.10.11',
+  '76.76.19.19',
+  '76.223.122.150',
+  '2606:1a40::',
+  '2606:1a40::1',
+  '2606:1a40::2',
+  '2606:1a40::3',
+  '2606:1a40::4',
+  '2606:1a40::5',
+  '2606:1a40::11',
+  '2606:1a40:1::',
+  '2606:1a40:1::1',
+  '2606:1a40:1::2',
+  '2606:1a40:1::3',
+  '2606:1a40:1::4',
+  '2606:1a40:1::5',
+  '2606:1a40:1::11',
+  'controld',
+
+  // CleanBrowsing（安全/家庭/成人版 IPv6）
+  '185.228.168.9',
+  '185.228.169.9',
+  '185.228.168.10',
+  '185.228.169.11',
+  '185.228.168.168',
+  '185.228.169.168',
+  '2a0d:2a00:1::',
+  '2a0d:2a00:1::1',
+  '2a0d:2a00:1::2',
+  '2a0d:2a00:2::',
+  '2a0d:2a00:2::1',
+  '2a0d:2a00:2::2',
+  'cleanbrowsing',
+
+  // Yandex DNS（Basic/Safe/Family）
+  '77.88.8.8',
+  '77.88.8.1',
+  '77.88.8.88',
+  '77.88.8.2',
+  '77.88.8.7',
+  '77.88.8.3',
+  '2a02:6b8::feed:0ff',
+  '2a02:6b8:0:1::feed:0ff',
+  '2a02:6b8::feed:bad',
+  '2a02:6b8:0:1::feed:bad',
+  '2a02:6b8::feed:a11',
+  '2a02:6b8:0:1::feed:a11',
+  'yandex',
+
+  // Neustar UltraDNS
+  '156.154.70.1',
+  '156.154.71.1',
+  '156.154.70.2',
+  '156.154.71.2',
+  '2610:a1:1018::1',
+  '2610:a1:1019::1',
+
+  // Mullvad DNS（无过滤/广告/base/extended/family/all，公共服务已于 2026-11 关停，保留历史条目）
+  '194.242.2.2',
+  '194.242.2.3',
+  '194.242.2.4',
+  '194.242.2.5',
+  '194.242.2.6',
+  '194.242.2.9',
+  '2a07:e340::2',
+  '2a07:e340::3',
+  '2a07:e340::4',
+  '2a07:e340::5',
+  '2a07:e340::6',
+  '2a07:e340::9',
+  'mullvad',
+
+  // Hurricane Electric
+  '74.82.42.42',
+  '2001:470:20::2',
+  'ordns.he.net',
+
+  // DNS.SB
+  '185.222.222.222',
+  '45.11.45.11',
+  '2a09::',
+  '2a11::',
+  'dns.sb',
+  'doh.sb',
+
+  // Level3 / Lumen
+  '4.2.2.1',
+  '4.2.2.2',
+  '4.2.2.3',
+  '4.2.2.4',
+  '4.2.2.5',
+  '4.2.2.6',
+
+  // Comodo Secure DNS
+  '8.26.56.26',
+  '8.20.247.20',
+  'comodo',
+
+  // Neustar UltraDNS（原 Verisign Public DNS，2020-12 转让至 Neustar）
+  '64.6.64.6',
+  '64.6.65.6',
+
+  // Oracle OCI Recursive DNS（原 Dyn）
+  '216.146.35.35',
+  '216.146.36.36',
+
+  // NextDNS
+  'nextdns',
+
+  // Apple
+  'dns.apple',
+];
+
+// 预编译公共 DNS 正则
+const commonDnsRegex = new RegExp(
+  commonDnsList.map((dns) => dns.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+  'i',
+);
+
+// 国内外 DNS 定义
+const chinaDNS = ['119.29.29.29#DIRECT', '119.28.28.28#DIRECT'];
+const foreignDNS = ['https://cloudflare-dns.com/dns-query#默认代理', 'https://dns.google/dns-query#默认代理'];
+const defaultDNS = ['119.29.29.29#DIRECT', 'https://1.12.12.12/dns-query#DIRECT'];
+const proxyServerDNS = ['114.114.114.114#DIRECT', '119.28.28.28#DIRECT', 'https://doh.pub/dns-query#DIRECT'];
+
+/**
+ * hosts 匹配优先级：精确 > +. > . > *（同级按出现顺序）
+ */
+function hostSpecificity(pattern) {
+  if (pattern.startsWith('+.')) return 2;
+  if (pattern.startsWith('.')) return 1;
+  if (pattern.includes('*')) return 0;
+  return 3;
+}
+
+/**
+ * 判断域名规则（精确/通配）是否匹配节点域名集合，忽略大小写
+ */
+function matchDomainPattern(pattern, domains) {
+  pattern = pattern.toLowerCase();
+
+  // 精确匹配
+  if (!pattern.includes('*') && !pattern.startsWith('+.') && !pattern.startsWith('.')) {
+    return typeof domains === 'string'
+      ? domains.toLowerCase() === pattern
+      : [...domains].some((d) => d.toLowerCase() === pattern);
+  }
+
+  const domainList = typeof domains === 'string' ? [domains.toLowerCase()] : [...domains].map((d) => d.toLowerCase());
+
+  // +.example.com
+  if (pattern.startsWith('+.')) {
+    const suffix = pattern.slice(2);
+    return domainList.some((domain) => domain === suffix || domain.endsWith(`.${suffix}`));
+  }
+
+  // .example.com
+  if (pattern.startsWith('.')) {
+    const suffix = pattern.slice(1);
+    return domainList.some((domain) => domain !== suffix && domain.endsWith(`.${suffix}`));
+  }
+
+  // *.example.com、example.*.com 等
+  const patternParts = pattern.split('.');
+  return domainList.some((domain) => {
+    const domainParts = domain.split('.');
+    return (
+      patternParts.length === domainParts.length &&
+      patternParts.every((part, index) => part === '*' || part === domainParts[index])
+    );
+  });
+}
+
+/**
+ * 预编译节点域名集合，返回「规则模式 → 是否命中」的匹配函数。
+ * 精确 / `+.` / `.` 三类模式查预建集合；通配模式按「段数 + 通配位之后的固定后缀」分组后逐段比对，
+ * 避免每个模式都遍历一遍整个域名集合（节点多时由 O(模式 × 域名) 降为近似 O(模式)）
+ */
+function createDomainMatcher(domains) {
+  const exact = new Set();
+  const suffixes = new Set();
+  const properSuffixes = new Set();
+  const splitDomains = [];
+
+  for (const raw of domains) {
+    const domain = raw.toLowerCase();
+    if (exact.has(domain)) continue;
+    exact.add(domain);
+    const parts = domain.split('.');
+    splitDomains.push(parts);
+    suffixes.add(domain);
+    for (let i = 1; i < parts.length; i++) {
+      const suffix = parts.slice(i).join('.');
+      suffixes.add(suffix);
+      properSuffixes.add(suffix);
+    }
+  }
+
+  let wildcardIndex = null;
+  const candidatesOf = (key) => {
+    if (!wildcardIndex) {
+      wildcardIndex = new Map();
+      for (const parts of splitDomains) {
+        for (let i = 0; i <= parts.length; i++) {
+          const indexKey = `${parts.length}:${parts.slice(i).join('.')}`;
+          const list = wildcardIndex.get(indexKey);
+          if (list) list.push(parts);
+          else wildcardIndex.set(indexKey, [parts]);
+        }
+      }
+    }
+    return wildcardIndex.get(key) || [];
+  };
+
+  return (rawPattern) => {
+    const pattern = String(rawPattern).toLowerCase();
+    if (pattern.startsWith('+.')) return suffixes.has(pattern.slice(2));
+    if (pattern.startsWith('.')) return properSuffixes.has(pattern.slice(1));
+    if (!pattern.includes('*')) return exact.has(pattern);
+
+    const patternParts = pattern.split('.');
+    const key = `${patternParts.length}:${patternParts.slice(patternParts.lastIndexOf('*') + 1).join('.')}`;
+    return candidatesOf(key).some((parts) =>
+      patternParts.every((part, index) => part === '*' || part === parts[index]),
+    );
+  };
+}
+
+/**
+ * 预编译 hosts 条目，返回「域名 → 命中条目」的查找函数。
+ * 精确 / `+.` / `.` 三类按模式建索引，通配模式保底逐个比对；
+ * 同类型命中时取 hosts 中靠前者，与「按优先级排序后线性查找」的结果保持一致。
+ * 入参需已按 hostSpecificity 降序排列（同一键只保留最先出现的一条）
+ */
+function createHostFinder(hostEntries) {
+  const exact = new Map();
+  const plus = new Map();
+  const dot = new Map();
+  const wildcards = [];
+
+  hostEntries.forEach((entry, index) => {
+    const pattern = entry[0].toLowerCase();
+    const level = hostSpecificity(pattern);
+    if (level === 0) {
+      wildcards.push(entry);
+      return;
+    }
+    const [map, key] =
+      level === 3 ? [exact, pattern] : level === 2 ? [plus, pattern.slice(2)] : [dot, pattern.slice(1)];
+    if (!map.has(key)) map.set(key, { entry, index });
+  });
+
+  const firstOf = (map, keys) => {
+    let found = null;
+    for (const key of keys) {
+      const item = map.get(key);
+      if (item && (!found || item.index < found.index)) found = item;
+    }
+    return found?.entry;
+  };
+
+  return (domain) => {
+    const exactEntry = exact.get(domain)?.entry;
+    if (exactEntry) return exactEntry;
+
+    const parts = domain.split('.');
+    const suffixes = parts.map((_, i) => parts.slice(i).join('.'));
+    return (
+      firstOf(plus, suffixes) ??
+      firstOf(dot, suffixes.slice(1)) ??
+      wildcards.find(([pattern]) => matchDomainPattern(pattern, domain))
+    );
+  };
+}
+
+/**
+ * 根据订阅 hosts 映射改写节点 server，改写后无需再复制 hosts 进新配置。
+ * 支持链式映射（如 a: b、b: c 时节点 a 改写为 c）；
+ * 回环映射（a: b、b: a）由内核校验拒绝，此处仅以已访问集合防御性终止
+ */
+function applyHostsToProxies(proxies, hosts) {
+  if (!hosts || typeof hosts !== 'object') return proxies;
+
+  const hostEntries = Object.entries(hosts)
+    .filter(
+      ([, value]) => (typeof value === 'string' && value.length > 0) || (Array.isArray(value) && value.length > 0),
+    )
+    .sort((a, b) => hostSpecificity(b[0]) - hostSpecificity(a[0]));
+
+  if (hostEntries.length === 0) return proxies;
+
+  const targetOf = (value) => {
+    if (Array.isArray(value)) value = value.find((v) => typeof v === 'string' && v.length > 0);
+    return typeof value === 'string' && value.length > 0 ? value : null;
+  };
+
+  const findHost = createHostFinder(hostEntries);
+  const resolveCache = new Map();
+  const resolve = (server) => {
+    const cached = resolveCache.get(server);
+    if (cached !== undefined) return cached;
+
+    const seen = new Set();
+    let current = server.toLowerCase();
+    let result = server;
+    while (!seen.has(current)) {
+      seen.add(current);
+      const entry = findHost(current);
+      const target = entry && targetOf(entry[1]);
+      if (!target) break;
+      result = target;
+      current = target.toLowerCase();
+    }
+    resolveCache.set(server, result);
+    return result;
+  };
+
+  return proxies.map((proxy) => {
+    if (typeof proxy.server !== 'string') return proxy;
+    const server = resolve(proxy.server);
+    return server === proxy.server ? proxy : { ...proxy, server };
+  });
+}
+
+/**
+ * 剥离 DNS 地址的 # 策略组后缀；
+ * 参数包含 direct 或 直连 时，强制改为 #DIRECT
+ */
+function stripDnsSuffix(dns) {
+  const str = String(dns);
+  const hashIndex = str.indexOf('#');
+  if (hashIndex === -1) return str;
+
+  const prefix = str.slice(0, hashIndex).trim();
+
+  const suffix = str
+    .slice(hashIndex + 1)
+    .toLowerCase()
+    .trim();
+
+  if (suffix.includes('direct') || suffix.includes('直连')) return prefix + '#DIRECT';
+
+  return prefix;
+}
+
+/**
+ * 判断 DNS 地址是否为回环/未指定地址：127.0.0.0/8、0.0.0.0、localhost、::1/::，兼容协议头、端口、路径、参数与 #DIRECT 后缀
+ */
+function isLoopbackDns(dns) {
+  const value = String(dns || '').trim().toLowerCase();
+  return /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:127(?:\.\d{1,3}){3}|0\.0\.0\.0|localhost|\[::1\]|::1|\[::\]|::)(?::\d+)?(?:[/?#]|$)/.test(value);
+}
+
+/**
+ * 判断节点 server 是否为 IP 地址（IPv4 / IPv6），用于从节点域名集合中排除 IP 类型的 server
+ */
+function isIpAddress(server) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(server) || server.includes(':');
+}
+
+/**
+ * 简化节点域名策略：将相同 DNS 的节点域名按后缀归类，至少三段的域名可合并为 +. 后缀形式
+ */
+function simplifyDomainPolicy(policy) {
+  const groups = new Map();
+
+  for (const [domain, dns] of Object.entries(policy)) {
+    const dnsKey = JSON.stringify(Array.isArray(dns) ? [...dns].sort() : dns);
+
+    if (domain.startsWith('+.') || domain.startsWith('.') || domain.includes('*')) {
+      groups.set(`keep:${domain}`, [{ domain, dns, dnsKey }]);
+      continue;
+    }
+
+    const parts = domain.split('.');
+
+    if (parts.length < 3) {
+      groups.set(`keep:${domain}`, [{ domain, dns, dnsKey }]);
+      continue;
+    }
+
+    const suffix = parts.slice(-2).join('.');
+
+    if (!groups.has(suffix)) {
+      groups.set(suffix, []);
+    }
+
+    groups.get(suffix).push({ domain, dns, dnsKey });
+  }
+
+  const result = {};
+
+  for (const [suffix, domains] of groups) {
+    const firstDnsKey = domains[0].dnsKey;
+    const sameDns = domains.every(({ dnsKey }) => dnsKey === firstDnsKey);
+
+    if (domains.length >= 2 && sameDns) {
+      result[`+.${suffix}`] = domains[0].dns;
+    } else {
+      for (const { domain, dns } of domains) {
+        result[domain] = dns;
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 构建 DNS 与 hosts：保留私有 DNS、节点域名 policy/fake-ip-filter，并按 hosts 改写节点 server
+ * hosts改写条件（满足任意一个条件即可）：
+ * 1. proxy-server-nameserver 不存在或为空
+ * 2. proxy-server-nameserver 有且仅有一个 DNS 并且该 DNS 包含非空的 listen 值
+ * 3. proxy-server-nameserver 有且仅有一个 DNS 并且该 DNS 包含 127.0.0.1 并且 listen 包含 0.0.0.0
+ */
+function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
+  const originalDnsConfig = config.dns || {};
+  const listenValue = originalDnsConfig['listen'];
+  const rawProxyServerNameservers = originalDnsConfig['proxy-server-nameserver'];
+
+  const proxyServerNameservers = (
+    Array.isArray(rawProxyServerNameservers)
+      ? rawProxyServerNameservers
+      : rawProxyServerNameservers === undefined || rawProxyServerNameservers === null
+        ? []
+        : [rawProxyServerNameservers]
+  ).filter((dns) => String(dns ?? '').trim() !== '');
+
+  const isProxyServerNameserverEmpty = proxyServerNameservers.length === 0;
+
+  const shouldRewriteByListen =
+    proxyServerNameservers.length === 1 &&
+    typeof listenValue === 'string' &&
+    listenValue.length > 0 &&
+    (proxyServerNameservers.some((dns) => String(dns).toLowerCase().includes(listenValue.toLowerCase())) ||
+      (listenValue.includes('0.0.0.0') &&
+        proxyServerNameservers.some((dns) => String(dns).toLowerCase().includes('127.0.0.1'))));
+
+  const shouldRewriteByHosts = isProxyServerNameserverEmpty || shouldRewriteByListen;
+
+  const mappedProxies = shouldRewriteByHosts ? applyHostsToProxies(filteredProxies, config.hosts) : filteredProxies;
+
+  const proxyDomains = new Set(
+    mappedProxies
+      .filter((proxy) => typeof proxy.server === 'string')
+      .map((proxy) => proxy.server.toLowerCase())
+      .filter((server) => !isIpAddress(server)),
+  );
+
+  const matchProxyDomain = createDomainMatcher(proxyDomains);
+
+  const privateProxyServerNameservers = shouldRewriteByHosts ? [] : proxyServerNameservers;
+
+  const isCommonDns = (dns) => {
+    const value = String(dns).trim().toLowerCase();
+    if (value === 'system' || value === 'system://') return true;
+
+    return commonDnsRegex.test(value);
+  };
+
+  const privateDNS = [
+    ...new Set(
+      [...(originalDnsConfig['nameserver'] || []), ...privateProxyServerNameservers]
+        .map(stripDnsSuffix)
+        .filter((dns) => dns.length > 0 && !isCommonDns(dns) && !isLoopbackDns(dns)),
+    ),
+  ];
+
+  const matchedProxyPolicy = {};
+  for (const [domain, dns] of Object.entries({
+    ...originalDnsConfig['nameserver-policy'],
+    ...originalDnsConfig['proxy-server-nameserver-policy'],
+  })) {
+    if (!matchProxyDomain(domain)) continue;
+
+    const privateDnsOnly = (value) => {
+      const stripped = stripDnsSuffix(value);
+      return stripped.length > 0 && !isCommonDns(stripped) && !isLoopbackDns(stripped);
+    };
+
+    let stripedDns;
+    if (Array.isArray(dns)) {
+      stripedDns = dns.filter(privateDnsOnly);
+      if (stripedDns.length === 0) continue;
+    } else {
+      if (!privateDnsOnly(dns)) continue;
+      stripedDns = stripDnsSuffix(dns);
+    }
+
+    matchedProxyPolicy[domain] = stripedDns;
+  }
+
+  if (privateDNS.length > 0 && Object.keys(matchedProxyPolicy).length === 0) {
+    for (const domain of proxyDomains) {
+      matchedProxyPolicy[domain] = privateDNS;
+    }
+  }
+
+  const matchedPolicyDomains = Object.keys(matchedProxyPolicy);
+  const proxyServerPolicy =
+    proxyDomains.size === matchedPolicyDomains.length &&
+    matchedPolicyDomains.every((domain) => proxyDomains.has(domain.toLowerCase()))
+      ? simplifyDomainPolicy(matchedProxyPolicy)
+      : matchedProxyPolicy;
+
+  const originalFakeIpFilter = originalDnsConfig['fake-ip-filter'] || [];
+  const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));
+
+  const dns = {
+    enable: true,
+    ipv6: ipv6Enabled,
+    'use-hosts': true,
+    'cache-algorithm': 'arc',
+    'use-system-hosts': true,
+    'enhanced-mode': 'fake-ip',
+    'fake-ip-filter-mode': 'blacklist',
+    'fake-ip-range': '198.18.0.1/15',
+    'fake-ip-range6': '2001:2::1/48',
+    'fake-ip-filter': [
+      'rule-set:private',
+      'rule-set:fakeip_filter',
+      'rule-set:cn',
+      'rule-set:fake_ip_compat',
+      'rule-set:remote_mesh',
+      'rule-set:remote_control',
+      ...(ruleOptionsEnable['FCM'] ? ['rule-set:googlefcm'] : []),
+      ...proxyFakeIpFilter,
+    ],
+    'default-nameserver': defaultDNS,
+    'proxy-server-nameserver': proxyServerDNS,
+    ...(Object.keys(proxyServerPolicy).length > 0 && {
+      'proxy-server-nameserver-policy': proxyServerPolicy,
+    }),
+    nameserver: foreignDNS,
+    'nameserver-policy': {
+      'rule-set:private': 'system',
+      'rule-set:douyin': ['180.184.1.1#DIRECT', '180.184.2.2#DIRECT'],
+      'rule-set:cn': chinaDNS,
+    },
+    'direct-nameserver': chinaDNS,
+    'direct-nameserver-follow-policy': true,
+  };
+
+  const hosts = {
+    'doh.pub': ['1.12.12.12', '120.53.53.53'],
+    'cloudflare-dns.com': ['1.1.1.1', '1.0.0.1'],
+    'dns.google': ['8.8.8.8', '8.8.4.4'],
+
+    // 解决谷歌商店无法下载的问题
+    'services.googleapis.cn': 'services.googleapis.com',
+
+    // 屏蔽哔哩哔哩PCDN，解决访问视频/直播卡顿问题
+    '+.mcdn.bilivideo.com': ['0.0.0.0'],
+    '+.mcdn.bilivideo.cn': ['0.0.0.0'],
+    '+.edge.mountaintoys.cn': ['0.0.0.0'],
+    '+.h2.smtcdns.net': ['0.0.0.0'],
+  };
+
+  return { dns, hosts, proxies: mappedProxies };
+}
+
+// --- 主入口 ---
+
+/**
+ * 主入口：覆写机场订阅配置，生成完整 mihomo 配置
+ */
+function main(config) {
+  const newConfig = {};
+
+  const filteredProxies = filterAndNormalizeProxies(config);
+
+  const { customProxies, customProxyNames, customGroup } = buildCustomizeGroups(filteredProxies);
+
+  const generatedRegionGroups = buildRegionGroups(filteredProxies, customProxies);
+
+  const {
+    globalGroup,
+    functionalGroups,
+    functionalRules,
+    functionalIpRules,
+    priorityRules,
+    finalRuleProviders,
+    chainGroup,
+  } = buildFunctionalGroups(filteredProxies, generatedRegionGroups, { customProxyNames, customGroup });
+
+  const ipv6Enabled = ruleOptionsEnable.IPv6总闸 === true;
+
+  const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled);
+
+  newConfig['dns'] = dns;
+  newConfig['hosts'] = hosts;
+
+  newConfig['rules'] = [
+    ...priorityRules,
+    ...prefixRules,
+    ...(ruleOptionsEnable.屏蔽代理QUIC流量 ? blockForeignQuic : []),
+    ...functionalRules,
+    'RULE-SET,cn_ip,CN 直连',
+    'RULE-SET,private_ip,CN 直连',
+    ...functionalIpRules,
+    'MATCH,漏网之鱼',
+    'NETWORK,UDP,REJECT',
+  ];
+
+  newConfig['mixed-port'] = 7890;
+  newConfig['allow-lan'] = true;
+  newConfig['ipv6'] = ipv6Enabled;
+  newConfig['mode'] = 'rule';
+  newConfig['log-level'] = 'info';
+  newConfig['bind-address'] = '*';
+  newConfig['unified-delay'] = true;
+  newConfig['tcp-concurrent'] = true;
+  newConfig['keep-alive-interval'] = 15;
+  newConfig['find-process-mode'] = 'off';
+  newConfig['geo-auto-update'] = false;
+
+  newConfig['external-controller'] = '127.0.0.1:9090';
+  newConfig['external-ui'] = 'ui';
+  newConfig['external-ui-url'] = 'https://github.com/Zephyruso/zashboard/releases/latest/download/dist.zip';
+
+  newConfig['profile'] = {
+    'store-selected': true,
+    'store-fake-ip': true,
+  };
+
+  newConfig['ntp'] = {
+    enable: true,
+    'write-to-system': false,
+    server: 'ntp.aliyun.com',
+    port: 123,
+    interval: 60,
+  };
+
+  newConfig['sniffer'] = {
+    enable: true,
+    'force-dns-mapping': true,
+    'parse-pure-ip': true,
+    'override-destination': false,
+    sniff: {
+      HTTP: { ports: [80, '8080-8880'], 'override-destination': true },
+      TLS: { ports: [443, 8443] },
+      QUIC: { ports: [443, 8443] },
+    },
+    'force-domain': [],
+    'skip-domain': [
+      '+.lan', '+.local', '+.ts.net', '+.oray.com', '+.sunlogin.net',
+      '+.todesk.com', '+.rustdesk.com', '+.teamviewer.com', '+.anydesk.com',
+      'Mijia Cloud', '+.push.apple.com',
+    ],
+  };
+
+  newConfig['proxies'] = [...mappedProxies, ...customProxies, ...directProxies];
+  newConfig['proxy-groups'] = [
+    globalGroup,
+    ...functionalGroups,
+    ...(customGroup ? [customGroup] : []),
+    ...(chainGroup ? [chainGroup] : []),
+    ...generatedRegionGroups,
+  ];
+  newConfig['rule-providers'] = finalRuleProviders;
+
+  return newConfig;
+}
