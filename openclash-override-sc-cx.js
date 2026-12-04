@@ -673,7 +673,6 @@ const serviceConfigs = [
   {
     name: 'IBKR',
     baseOption: selectBaseOption,
-    passFirst: true,
     providers: {
   ibkr: {
     ...ruleProviderCommonDomain,
@@ -689,7 +688,6 @@ const serviceConfigs = [
   {
     name: 'Schwab',
     baseOption: selectBaseOption,
-    passFirst: true,
     providers: {
   schwab: {
     ...ruleProviderCommonDomain,
@@ -705,7 +703,6 @@ const serviceConfigs = [
   {
     name: 'iFast',
     baseOption: selectBaseOption,
-    passFirst: true,
     providers: {
   ifast: {
     ...ruleProviderCommonDomain,
@@ -736,7 +733,6 @@ const serviceConfigs = [
   {
     name: '港新金融',
     baseOption: selectBaseOption,
-    passFirst: true,
     providers: {
   futu: {
     ...ruleProviderCommonDomain,
@@ -788,7 +784,6 @@ const serviceConfigs = [
   {
     name: '国际银行',
     baseOption: selectBaseOption,
-    passFirst: true,
     providers: {
   stripe: {
     ...ruleProviderCommonDomain,
@@ -881,13 +876,13 @@ const serviceConfigs = [
   },
   apple_tvplus: {
     ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}apple_tvplus.mrs`,
-    path: './ruleset/apple_tvplus.mrs',
+    url: `${mgsBaseUrl}apple-tvplus.mrs`,
+    path: './ruleset/apple-tvplus.mrs',
   },
   apple_music: {
     ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}apple_music.mrs`,
-    path: './ruleset/apple_music.mrs',
+    url: `${mgsBaseUrl}apple-music.mrs`,
+    path: './ruleset/apple-music.mrs',
   },
   netflix: {
     ...ruleProviderCommonDomain,
@@ -926,10 +921,12 @@ const serviceConfigs = [
   },
     },
     icon: `${iconBaseUrl}common/YouTube.svg`,
-    rules: [
+    earlyRules: [
       'RULE-SET,youtube,流媒体',
       'RULE-SET,apple_tvplus,流媒体',
       'RULE-SET,apple_music,流媒体',
+    ],
+    rules: [
       'RULE-SET,netflix,流媒体',
       'RULE-SET,disney,流媒体',
       'RULE-SET,hbo,流媒体',
@@ -1353,6 +1350,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const functionalRules = [];
   const functionalIpRules = [];
   const priorityRules = [];
+  const earlyRules = [];
   const finalRuleProviders = { ...baseRuleProviders };
 
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
@@ -1383,9 +1381,37 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     if (!svc.alwaysOn && !ruleOptionsEnable[svc.name]) continue;
 
     (svc.priority ? priorityRules : functionalRules).push(...(svc.rules || []));
+    earlyRules.push(...(svc.earlyRules || []));
     functionalIpRules.push(...(svc.ipRules || []));
     Object.assign(finalRuleProviders, svc.providers || {});
   }
+
+  // 广告白名单 + 抢占修复：按目标组启用状态门控，避免默认态组关闭时产生悬空引用。
+  // 必须位于 priorityRules（在 prefixRules 之前），否则无法抢占 CN 直连 / 广告拦截。
+  const adWhitelistRules = [];
+  if (ruleOptionsEnable['流媒体']) {
+    adWhitelistRules.push(
+      'DOMAIN,heads-ak.spotify.com.edgesuite.net,流媒体',
+      'DOMAIN,heads-fa.spotify.com,流媒体',
+    );
+  }
+  if (ruleOptionsEnable['Tiktok']) {
+    adWhitelistRules.push(
+      'DOMAIN,analytics.tiktok.com,Tiktok',
+      'DOMAIN,business-api.tiktok.com,Tiktok',
+    );
+  }
+  const preemptionRules = [];
+  if (ruleOptionsEnable['港新金融']) {
+    preemptionRules.push(
+      'DOMAIN-SUFFIX,itigergrowth.com,港新金融',
+      'DOMAIN-SUFFIX,itigergrowtha.com,港新金融',
+    );
+  }
+  if (ruleOptionsEnable['Crypto']) {
+    preemptionRules.push('DOMAIN,bybit-exchange.github.io,Crypto');
+  }
+  priorityRules.unshift(...adWhitelistRules, ...preemptionRules);
 
   const cnDirectGroup = {
     ...selectBaseOption,
@@ -1457,6 +1483,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     functionalRules,
     functionalIpRules,
     priorityRules,
+    earlyRules,
     finalRuleProviders,
     chainGroup,
   };
@@ -2230,6 +2257,7 @@ function main(config) {
     functionalRules,
     functionalIpRules,
     priorityRules,
+    earlyRules,
     finalRuleProviders,
     chainGroup,
   } = buildFunctionalGroups(filteredProxies, generatedRegionGroups, { customProxyNames, customGroup });
@@ -2244,13 +2272,13 @@ function main(config) {
   newConfig['rules'] = [
     ...priorityRules,
     ...prefixRules,
+    ...earlyRules,
     ...(ruleOptionsEnable.屏蔽代理QUIC流量 ? blockForeignQuic : []),
     ...functionalRules,
     'RULE-SET,cn_ip,CN 直连',
     'RULE-SET,private_ip,CN 直连',
     ...functionalIpRules,
     'MATCH,漏网之鱼',
-    'NETWORK,UDP,REJECT',
   ];
 
   newConfig['mixed-port'] = 7890;
