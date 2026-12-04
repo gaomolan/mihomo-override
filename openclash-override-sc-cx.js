@@ -612,6 +612,7 @@ const serviceConfigs = [
   {
     name: 'PayPal',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   paypal: {
     ...ruleProviderCommonDomain,
@@ -673,6 +674,7 @@ const serviceConfigs = [
   {
     name: 'IBKR',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   ibkr: {
     ...ruleProviderCommonDomain,
@@ -688,6 +690,7 @@ const serviceConfigs = [
   {
     name: 'Schwab',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   schwab: {
     ...ruleProviderCommonDomain,
@@ -703,6 +706,7 @@ const serviceConfigs = [
   {
     name: 'iFast',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   ifast: {
     ...ruleProviderCommonDomain,
@@ -718,6 +722,7 @@ const serviceConfigs = [
   {
     name: 'Crypto',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   cryptocurrency: {
     ...ruleProviderCommonDomain,
@@ -733,6 +738,7 @@ const serviceConfigs = [
   {
     name: '港新金融',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   futu: {
     ...ruleProviderCommonDomain,
@@ -784,6 +790,7 @@ const serviceConfigs = [
   {
     name: '国际银行',
     baseOption: selectBaseOption,
+    directFirst: true,
     providers: {
   stripe: {
     ...ruleProviderCommonDomain,
