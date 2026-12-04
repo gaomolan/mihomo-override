@@ -1,19 +1,14 @@
 # mihomo-override
 
-bettbox-js:
+bettbox-js: [raw][bj-raw] / [cdn][bj-cdn]
 
-https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bettbox-override.js
+openclash-js: [raw][ocjs-raw] / [cdn][ocjs-cdn]
 
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
+openclash-conf: [raw][occonf-raw] / [cdn][occonf-cdn]
 
-openclash-js:
-
-https://raw.githubusercontent.com/gaomolan/mihomo-override/main/openclash-override-sc-cx.js
-
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-override-sc-cx.js
-
-openclash-conf:
-
-https://raw.githubusercontent.com/gaomolan/mihomo-override/main/spark-cxue-openclash-full.conf
-
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/spark-cxue-openclash-full.conf
+[bj-raw]: https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bettbox-override.js
+[bj-cdn]: https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
+[ocjs-raw]: https://raw.githubusercontent.com/gaomolan/mihomo-override/main/openclash-override-sc-cx.js
+[ocjs-cdn]: https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-override-sc-cx.js
+[occonf-raw]: https://raw.githubusercontent.com/gaomolan/mihomo-override/main/spark-cxue-openclash-full.conf
+[occonf-cdn]: https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/spark-cxue-openclash-full.conf
