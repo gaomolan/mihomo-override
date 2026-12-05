@@ -606,6 +606,7 @@ const serviceConfigs = [
     name: 'PayPal',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   paypal: {
     ...ruleProviderCommonDomain,
@@ -668,6 +669,7 @@ const serviceConfigs = [
     name: 'IBKR',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   ibkr: {
     ...ruleProviderCommonDomain,
@@ -684,6 +686,7 @@ const serviceConfigs = [
     name: 'Schwab',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   schwab: {
     ...ruleProviderCommonDomain,
@@ -700,6 +703,7 @@ const serviceConfigs = [
     name: 'iFast',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   ifast: {
     ...ruleProviderCommonDomain,
@@ -716,6 +720,7 @@ const serviceConfigs = [
     name: 'Crypto',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   cryptocurrency: {
     ...ruleProviderCommonDomain,
@@ -732,6 +737,7 @@ const serviceConfigs = [
     name: '港新金融',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   futu: {
     ...ruleProviderCommonDomain,
@@ -784,6 +790,7 @@ const serviceConfigs = [
     name: '国际银行',
     baseOption: selectBaseOption,
     directFirst: true,
+    passAfterDirect: true,
     providers: {
   stripe: {
     ...ruleProviderCommonDomain,
@@ -941,6 +948,7 @@ const serviceConfigs = [
   {
     name: '下载',
     baseOption: selectBaseOption,
+    passAfterDefault: true,
     providers: {
   netdisk_foreign: {
     ...ruleProviderCommonDomain,
@@ -968,6 +976,7 @@ const serviceConfigs = [
   {
     name: '游戏',
     baseOption: selectBaseOption,
+    passAfterDefault: true,
     providers: {
   games_foreign: {
     ...ruleProviderCommonDomain,
@@ -1426,7 +1435,9 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
             ...passPrefix,
             ...rejectPrefix,
             ...(svc.directFirst ? ['CN 直连'] : []),
+            ...(svc.passAfterDirect ? ['PASS'] : []),
             '默认代理',
+            ...(svc.passAfterDefault ? ['PASS'] : []),
             ...customGroupNames,
             ...baseGroupNames,
             ...groupNamesOfSelect,
