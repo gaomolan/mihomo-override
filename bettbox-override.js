@@ -1455,10 +1455,10 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
       proxies: groupProxies,
       ...(selected !== undefined && { 'default-selected': selected }),
     });
-
-    if (svc.name === 'FCM') functionalGroups.push(cnDirectGroup);
   }
 
+  // CN 直连被 13 条规则和 11 个业务组引用，必须无条件加入，不能挂在 FCM 开关下。
+  functionalGroups.push(cnDirectGroup);
   functionalGroups.push(fallbackGroup);
 
   const globalGroup = {
