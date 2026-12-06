@@ -1396,6 +1396,8 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     );
   }
   const preemptionRules = [];
+  // Google 为 alwaysOn 组，无条件加入；抢在 prefixRules 的 cn 之前，避免裸 cn 后缀截胡谷歌商店域名
+  preemptionRules.push('DOMAIN,services.googleapis.cn,Google');
   if (ruleOptionsEnable['港新金融']) {
     preemptionRules.push(
       'DOMAIN-SUFFIX,itigergrowth.com,港新金融',
