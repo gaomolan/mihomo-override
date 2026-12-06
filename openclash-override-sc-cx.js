@@ -329,31 +329,6 @@ const baseRuleProviders = {
     url: `${mgsBaseUrl}synology.mrs`,
     path: './ruleset/synology.mrs',
   },
-  azure_cn: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}azure@cn.mrs`,
-    path: './ruleset/azure_cn.mrs',
-  },
-  aws_cn: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}aws-cn.mrs`,
-    path: './ruleset/aws_cn.mrs',
-  },
-  cloudflare_cn: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}cloudflare-cn.mrs`,
-    path: './ruleset/cloudflare_cn.mrs',
-  },
-  category_bank_cn: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}category-bank-cn.mrs`,
-    path: './ruleset/category_bank_cn.mrs',
-  },
-  category_securities_cn: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}category-securities-cn.mrs`,
-    path: './ruleset/category_securities_cn.mrs',
-  },
   fake_ip_compat: {
     type: 'inline',
     behavior: 'domain',
