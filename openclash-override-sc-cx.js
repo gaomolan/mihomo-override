@@ -65,6 +65,7 @@ const prefixRules = [
   // 国内直连
   'RULE-SET,cn,CN 直连',
   'RULE-SET,games_cn,CN 直连',
+  'RULE-SET,steam_cn,CN 直连',
   'RULE-SET,game_download_cn,CN 直连',
   'RULE-SET,synology,CN 直连',
   'RULE-SET,apple_cn,CN 直连',
@@ -504,7 +505,6 @@ const serviceConfigs = [
       '+.nodehatch.com',
       '+.seek.li',
       '+.22112211.xyz',
-      '+.right.com.cn',
       '+.naixi.net',
       '+.naixi.org',
       'naixicdn.trafficmanager.net',
