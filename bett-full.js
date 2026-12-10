@@ -424,6 +424,49 @@ const serviceConfigs = [
     },
     icon: `${myclashIconBaseUrl}AdBlock.svg`,
     rules: [
+      // TelemetryCleaner：设备自注册及遥测端点。
+      'DOMAIN,a.fxltsbl.com,净化拦截',
+      'DOMAIN,b.fxltsbl.com,净化拦截',
+      'DOMAIN,auc.fxltsbl.com,净化拦截',
+      'DOMAIN,dm.wo.com.cn,净化拦截',
+      'DOMAIN,typdm.tydevice.com,净化拦截',
+      'DOMAIN,zzhc.vnet.cn,净化拦截',
+      'DOMAIN,f-up.vivo.com.cn,净化拦截',
+      'DOMAIN,ro-up.vivo.com.cn,净化拦截',
+      'DOMAIN,err-up.vivo.com.cn,净化拦截',
+      'DOMAIN,vcodevisual.vivo.xyz,净化拦截',
+      'DOMAIN,qcc.qualcomm.cn,净化拦截',
+      'DOMAIN,qcc.qualcomm.com,净化拦截',
+      'DOMAIN-REGEX,^moni-[a-z0-9-]*stsdk\\.vivo\\.com\\.cn$,净化拦截',
+      // Android 系统组件，仅在客户端能识别进程时匹配。
+      'PROCESS-NAME,com.mobiletools.systemhelper,净化拦截',
+      'PROCESS-NAME,com.oppo.ctautoregist,净化拦截',
+      'PROCESS-NAME,com.coloros.regservice,净化拦截',
+      'PROCESS-NAME,com.oplus.olc,净化拦截',
+      'PROCESS-NAME,com.xiaomi.registration,净化拦截',
+      'PROCESS-NAME,com.miui.dmregservice,净化拦截',
+      'PROCESS-NAME,com.xiaomi.security.onetrack,净化拦截',
+      'PROCESS-NAME,com.miui.misightservice,净化拦截',
+      'PROCESS-NAME,com.miui.analytics,净化拦截',
+      'PROCESS-NAME,com.vivo.devicereg,净化拦截',
+      'PROCESS-NAME,com.huawei.android.UEInfoCheck,净化拦截',
+      'PROCESS-NAME,com.huawei.android.AutoRegSms,净化拦截',
+      'PROCESS-NAME,com.huawei.regservice,净化拦截',
+      'PROCESS-NAME,com.hihonor.android.UEInfoCheck,净化拦截',
+      'PROCESS-NAME,com.hihonor.android.AutoRegSms,净化拦截',
+      'PROCESS-NAME,com.hihonor.regservice,净化拦截',
+      'PROCESS-NAME,com.meizu.regservice,净化拦截',
+      'PROCESS-NAME,com.bbk.iqoo.logsystem,净化拦截',
+      'PROCESS-NAME,com.vivo.networkimprove,净化拦截',
+      'PROCESS-NAME,com.qti.qcc,净化拦截',
+      'PROCESS-NAME,com.vivo.nps,净化拦截',
+      'PROCESS-NAME,com.vivo.epm,净化拦截',
+      'PROCESS-NAME,com.vivo.magazine,净化拦截',
+      'PROCESS-NAME,com.qualcomm.qti.devicestatisticsservice,净化拦截',
+      'PROCESS-NAME,com.vivo.aiengine:vcode,净化拦截',
+      'PROCESS-NAME,com.motorola.regservice,净化拦截',
+      'PROCESS-NAME,com.miui.daemon,净化拦截',
+      'PROCESS-NAME,com.miui.guardprovider,净化拦截',
       'RULE-SET,ads_awavenue,净化拦截',
     ],
   },
@@ -2424,7 +2467,7 @@ function main(config) {
   newConfig['unified-delay'] = true;
   newConfig['tcp-concurrent'] = true;
   newConfig['keep-alive-interval'] = 15;
-  newConfig['find-process-mode'] = 'off';
+  newConfig['find-process-mode'] = newConfig.rules.some(rule => rule.startsWith('PROCESS-NAME,')) ? 'strict' : 'off';
   newConfig['geo-auto-update'] = false;
 
   newConfig['external-controller'] = '127.0.0.1:9090';

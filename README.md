@@ -15,13 +15,13 @@ https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
 openclash-js raw:
 
 ```text
-https://raw.githubusercontent.com/gaomolan/mihomo-override/main/openclash-override-sc-cx.js
+https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bett-full.js
 ```
 
 openclash-js cdn:
 
 ```text
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-override-sc-cx.js
+https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bett-full.js
 ```
 
 openclash-conf raw:
