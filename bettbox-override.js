@@ -417,7 +417,7 @@ const serviceConfigs = [
     },
     icon: `${myclashIconBaseUrl}AdBlock.svg`,
     rules: [
-      // TelemetryCleaner：设备自注册及遥测端点。
+      // 设备自注册及遥测端点。
       'DOMAIN,a.fxltsbl.com,净化拦截',
       'DOMAIN,b.fxltsbl.com,净化拦截',
       'DOMAIN,auc.fxltsbl.com,净化拦截',
