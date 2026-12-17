@@ -8,7 +8,7 @@
 const Compatible_With_Bettbox = { ruleOptionsEnable: true };
 // 组合订阅使用节点名前缀区分来源。
 // 加订阅只改 sourceNames 一行（写裸名）；改前缀格式只改 prefixFormat 一行。
-const sourceNames = ['sc', 'cx'];
+const sourceNames = ['sc', 'cx', 'fy'];
 const prefixFormat = (name) => `[${name}]`;
 const sourcePrefixes = sourceNames.map(prefixFormat);
 
