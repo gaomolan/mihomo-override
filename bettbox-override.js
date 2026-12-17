@@ -27,6 +27,7 @@ const ruleOptionsEnable = {
   流媒体: true, // 音视频平台
   下载: true, // 境外网盘与开发端点
   游戏: false, // 境外游戏服务
+  成人: true, // 成人内容分流（category-porn + Hentai-Park 中文长尾）
   PayPal: false, // PayPal 风控出口
   IBKR: false, // 盈透证券
   Schwab: false, // 嘉信理财
@@ -1005,6 +1006,27 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}common/Game.svg`,
     rules: [
       'RULE-SET,games_foreign,游戏',
+    ],
+  },
+  {
+    name: '成人',
+    baseOption: selectBaseOption,
+    providers: {
+  adult_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-porn.mrs`,
+    path: './ruleset/adult_foreign.mrs',
+  },
+  adult_cn: {
+    ...ruleProviderCommonYamlClassical,
+    url: 'https://cdn.jsdelivr.net/gh/geekhuashan/Proxy-Rules@master/hentai-park.yaml',
+    path: './ruleset/adult_cn.yaml',
+  },
+    },
+    icon: `${iconBaseUrl}common/Pornhub(2).svg`,
+    rules: [
+      'RULE-SET,adult_foreign,成人',
+      'RULE-SET,adult_cn,成人',
     ],
   },
   {
