@@ -7,7 +7,10 @@
 // 适配 Bettbox 自定义配置参数
 const Compatible_With_Bettbox = { ruleOptionsEnable: true };
 // 组合订阅使用节点名前缀区分来源。
-const sourcePrefixes = ['[sc]', '[cx]'];
+// 加订阅只改 sourceNames 一行（写裸名）；改前缀格式只改 prefixFormat 一行。
+const sourceNames = ['sc', 'cx'];
+const prefixFormat = (name) => `[${name}]`;
+const sourcePrefixes = sourceNames.map(prefixFormat);
 
 /**
  * 自定义配置选项
@@ -22,13 +25,13 @@ const ruleOptionsEnable = {
   // 以下为分流策略配置
   净化拦截: true, // 广告与跟踪端点
   Claude: true, // Anthropic 专用出口
-  Tiktok: true, // Tiktok
+  TikTok: true, // TikTok
   Twitter: true, // X（Twitter）平台
   Telegram: true, // Telegram 平台
-  社交: true, // Signal / Line / Discord
-  流媒体: true, // 音视频平台
-  下载: true, // 境外网盘与开发端点
-  游戏: true, // 境外游戏服务
+  Social: true, // Signal / Line / Discord
+  Streaming: true, // 音视频平台
+  Download: true, // 境外网盘与开发端点
+  Games: true, // 境外游戏服务
   成人: true, // 成人内容分流（category-porn + Hentai-Park 中文长尾）
   PayPal: true, // PayPal 风控出口
   IBKR: true, // 盈透证券
@@ -44,6 +47,7 @@ const ruleOptionsEnable = {
   FCM: true, // GoogleFCM服务
   生成地区自动选择组: true, // 是否生成地区自动选择策略组
   隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
+  隐藏低倍率节点组: false, // 是否隐藏低倍率节点策略组
   生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
   生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
   分流组添加所有节点: false, // 是否为分流策略组添加所有节点
@@ -155,28 +159,28 @@ const fakeIpFilterUrl = 'https://cdn.jsdelivr.net/gh/wwqgtxx/clash-rules@release
 // 定义地区策略组
 const regionDefinitions = [
   {
-    name: '香港',
+    name: 'HKG',
     splitBySource: true,
     flag: '🇭🇰',
     regex: /🇭🇰|香港|(?<![A-Za-z])HKG?(?![A-Za-z])|hong\s*kong/i,
     icon: `${iconBaseUrl}common/HK.svg`,
   },
   {
-    name: '新加坡',
+    name: 'SGP',
     splitBySource: true,
     flag: '🇸🇬',
     regex: /🇸🇬|新加坡|狮城|(?<![A-Za-z])SGP?(?![A-Za-z])|singapore/i,
     icon: `${iconBaseUrl}common/SG.svg`,
   },
   {
-    name: '台湾',
+    name: 'TWN',
     splitBySource: true,
     flag: '🇹🇼',
     regex: /🇹🇼|台湾|台北|高雄|(?<![A-Za-z])TWN?(?![A-Za-z])|taiwan/i,
     icon: `${iconBaseUrl}common/TW.svg`,
   },
   {
-    name: '美国',
+    name: 'USA',
     splitBySource: true,
     flag: '🇺🇸',
     regex:
@@ -184,14 +188,14 @@ const regionDefinitions = [
     icon: `${iconBaseUrl}common/US.svg`,
   },
   {
-    name: '日本',
+    name: 'JPN',
     splitBySource: true,
     flag: '🇯🇵',
     regex: /🇯🇵|日本|东京|大阪|京都|(?<![A-Za-z])JPN?(?![A-Za-z])|japan/i,
     icon: `${iconBaseUrl}common/JP.svg`,
   },
   {
-    name: '韩国',
+    name: 'KOR',
     flag: '🇰🇷',
     regex: /🇰🇷|韩国|韓國|首尔|首爾|(?<![A-Za-z])KOR?(?![A-Za-z])|korea|seoul/i,
     icon: `${iconBaseUrl}common/KR.svg`,
@@ -199,8 +203,8 @@ const regionDefinitions = [
 ];
 
 // 定义倍率策略组
-const lowRateRegionName = '低倍率节点';
-const highRateRegionName = '高倍率节点';
+const lowRateRegionName = 'LowRate';
+const highRateRegionName = 'HighRate';
 
 const rateRegionDefinitions = [
   {
@@ -395,23 +399,6 @@ const baseGroups = [
 const serviceConfigs = [
   ...baseGroups,
   {
-    name: 'FCM',
-    baseOption: selectBaseOption,
-    direct: true,
-    directFirst: true,
-    providers: {
-  googlefcm: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}googlefcm.mrs`,
-    path: './ruleset/googlefcm.mrs',
-  },
-    },
-    icon: `${myclashIconBaseUrl}Fcm.svg`,
-    rules: [
-      'RULE-SET,googlefcm,FCM',
-    ],
-  },
-  {
     name: '净化拦截',
     baseOption: selectBaseOption,
     reject: true,
@@ -469,6 +456,23 @@ const serviceConfigs = [
       'PROCESS-NAME,com.miui.daemon,净化拦截',
       'PROCESS-NAME,com.miui.guardprovider,净化拦截',
       'RULE-SET,ads_awavenue,净化拦截',
+    ],
+  },
+  {
+    name: 'FCM',
+    baseOption: selectBaseOption,
+    direct: true,
+    directFirst: true,
+    providers: {
+  googlefcm: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}googlefcm.mrs`,
+    path: './ruleset/googlefcm.mrs',
+  },
+    },
+    icon: `${myclashIconBaseUrl}Fcm.svg`,
+    rules: [
+      'RULE-SET,googlefcm,FCM',
     ],
   },
   {
@@ -614,7 +618,7 @@ const serviceConfigs = [
     ],
   },
   {
-    name: 'Tiktok',
+    name: 'TikTok',
     baseOption: selectBaseOption,
     providers: {
   tiktok: {
@@ -625,7 +629,7 @@ const serviceConfigs = [
     },
     icon: `${iconBaseUrl}common/TikTok.svg`,
     rules: [
-      'RULE-SET,tiktok,Tiktok',
+      'RULE-SET,tiktok,TikTok',
     ],
   },
   {
@@ -760,6 +764,171 @@ const serviceConfigs = [
     ],
   },
   {
+    name: 'Social',
+    baseOption: selectBaseOption,
+    providers: {
+  signal: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}signal.mrs`,
+    path: './ruleset/signal.mrs',
+  },
+  line: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}line.mrs`,
+    path: './ruleset/line.mrs',
+  },
+  discord: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}discord.mrs`,
+    path: './ruleset/discord.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Line.svg`,
+    rules: [
+      'RULE-SET,signal,Social',
+      'RULE-SET,line,Social',
+      'RULE-SET,discord,Social',
+    ],
+  },
+  {
+    name: 'Streaming',
+    baseOption: selectBaseOption,
+    providers: {
+  youtube: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}youtube.mrs`,
+    path: './ruleset/youtube.mrs',
+  },
+  apple_tvplus: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple-tvplus.mrs`,
+    path: './ruleset/apple-tvplus.mrs',
+  },
+  apple_music: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}apple-music.mrs`,
+    path: './ruleset/apple-music.mrs',
+  },
+  netflix: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}netflix.mrs`,
+    path: './ruleset/netflix.mrs',
+  },
+  netflix_ip: {
+    ...ruleProviderCommonIpcidr,
+    url: `${mgiBaseUrl}netflix.mrs`,
+    path: './ruleset/netflix_ip.mrs',
+  },
+  disney: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}disney.mrs`,
+    path: './ruleset/disney.mrs',
+  },
+  hbo: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}hbo.mrs`,
+    path: './ruleset/hbo.mrs',
+  },
+  primevideo: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}primevideo.mrs`,
+    path: './ruleset/primevideo.mrs',
+  },
+  spotify: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}spotify.mrs`,
+    path: './ruleset/spotify.mrs',
+  },
+  twitch: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}twitch.mrs`,
+    path: './ruleset/twitch.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/YouTube.svg`,
+    earlyRules: [
+      'RULE-SET,youtube,Streaming',
+      'RULE-SET,apple_tvplus,Streaming',
+      'RULE-SET,apple_music,Streaming',
+    ],
+    rules: [
+      'RULE-SET,netflix,Streaming',
+      'RULE-SET,disney,Streaming',
+      'RULE-SET,hbo,Streaming',
+      'RULE-SET,primevideo,Streaming',
+      'RULE-SET,spotify,Streaming',
+      'RULE-SET,twitch,Streaming',
+    ],
+    ipRules: [
+      'RULE-SET,netflix_ip,Streaming',
+    ],
+  },
+  {
+    name: 'Download',
+    baseOption: selectBaseOption,
+    passAfterDefault: true,
+    providers: {
+  netdisk_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-netdisk-!cn.mrs`,
+    path: './ruleset/netdisk_foreign.mrs',
+  },
+  download_sukka_domain: {
+    ...ruleProviderCommonText,
+    url: `${sukBaseUrl}domainset/download.txt`,
+    path: './ruleset/download_sukka_domain.txt',
+  },
+  download_sukka_classical: {
+    ...ruleProviderCommonTextClassical,
+    url: `${sukBaseUrl}non_ip/download.txt`,
+    path: './ruleset/download_sukka_classical.txt',
+  },
+    },
+    icon: `${iconBaseUrl}common/PikPak.svg`,
+    rules: [
+      'RULE-SET,netdisk_foreign,Download',
+      'RULE-SET,download_sukka_domain,Download',
+      'RULE-SET,download_sukka_classical,Download',
+    ],
+  },
+  {
+    name: 'Games',
+    baseOption: selectBaseOption,
+    passAfterDefault: true,
+    providers: {
+  games_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-games-!cn.mrs`,
+    path: './ruleset/games_foreign.mrs',
+  },
+    },
+    icon: `${iconBaseUrl}common/Game.svg`,
+    rules: [
+      'RULE-SET,games_foreign,Games',
+    ],
+  },
+  {
+    name: '成人',
+    baseOption: selectBaseOption,
+    providers: {
+  adult_foreign: {
+    ...ruleProviderCommonDomain,
+    url: `${mgsBaseUrl}category-porn.mrs`,
+    path: './ruleset/adult_foreign.mrs',
+  },
+  adult_cn: {
+    ...ruleProviderCommonYamlClassical,
+    url: 'https://cdn.jsdelivr.net/gh/geekhuashan/Proxy-Rules@master/hentai-park.yaml',
+    path: './ruleset/adult_cn.yaml',
+  },
+    },
+    icon: `${iconBaseUrl}common/Pornhub(2).svg`,
+    rules: [
+      'RULE-SET,adult_foreign,成人',
+      'RULE-SET,adult_cn,成人',
+    ],
+  },
+  {
     name: '港新金融',
     baseOption: selectBaseOption,
     directFirst: true,
@@ -869,171 +1038,6 @@ const serviceConfigs = [
       'RULE-SET,BankFR,国际银行',
       'RULE-SET,BankNL,国际银行',
       'RULE-SET,BankJP,国际银行',
-    ],
-  },
-  {
-    name: '社交',
-    baseOption: selectBaseOption,
-    providers: {
-  signal: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}signal.mrs`,
-    path: './ruleset/signal.mrs',
-  },
-  line: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}line.mrs`,
-    path: './ruleset/line.mrs',
-  },
-  discord: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}discord.mrs`,
-    path: './ruleset/discord.mrs',
-  },
-    },
-    icon: `${iconBaseUrl}common/Line.svg`,
-    rules: [
-      'RULE-SET,signal,社交',
-      'RULE-SET,line,社交',
-      'RULE-SET,discord,社交',
-    ],
-  },
-  {
-    name: '流媒体',
-    baseOption: selectBaseOption,
-    providers: {
-  youtube: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}youtube.mrs`,
-    path: './ruleset/youtube.mrs',
-  },
-  apple_tvplus: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}apple-tvplus.mrs`,
-    path: './ruleset/apple-tvplus.mrs',
-  },
-  apple_music: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}apple-music.mrs`,
-    path: './ruleset/apple-music.mrs',
-  },
-  netflix: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}netflix.mrs`,
-    path: './ruleset/netflix.mrs',
-  },
-  netflix_ip: {
-    ...ruleProviderCommonIpcidr,
-    url: `${mgiBaseUrl}netflix.mrs`,
-    path: './ruleset/netflix_ip.mrs',
-  },
-  disney: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}disney.mrs`,
-    path: './ruleset/disney.mrs',
-  },
-  hbo: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}hbo.mrs`,
-    path: './ruleset/hbo.mrs',
-  },
-  primevideo: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}primevideo.mrs`,
-    path: './ruleset/primevideo.mrs',
-  },
-  spotify: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}spotify.mrs`,
-    path: './ruleset/spotify.mrs',
-  },
-  twitch: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}twitch.mrs`,
-    path: './ruleset/twitch.mrs',
-  },
-    },
-    icon: `${iconBaseUrl}common/YouTube.svg`,
-    earlyRules: [
-      'RULE-SET,youtube,流媒体',
-      'RULE-SET,apple_tvplus,流媒体',
-      'RULE-SET,apple_music,流媒体',
-    ],
-    rules: [
-      'RULE-SET,netflix,流媒体',
-      'RULE-SET,disney,流媒体',
-      'RULE-SET,hbo,流媒体',
-      'RULE-SET,primevideo,流媒体',
-      'RULE-SET,spotify,流媒体',
-      'RULE-SET,twitch,流媒体',
-    ],
-    ipRules: [
-      'RULE-SET,netflix_ip,流媒体',
-    ],
-  },
-  {
-    name: '下载',
-    baseOption: selectBaseOption,
-    passAfterDefault: true,
-    providers: {
-  netdisk_foreign: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}category-netdisk-!cn.mrs`,
-    path: './ruleset/netdisk_foreign.mrs',
-  },
-  download_sukka_domain: {
-    ...ruleProviderCommonText,
-    url: `${sukBaseUrl}domainset/download.txt`,
-    path: './ruleset/download_sukka_domain.txt',
-  },
-  download_sukka_classical: {
-    ...ruleProviderCommonTextClassical,
-    url: `${sukBaseUrl}non_ip/download.txt`,
-    path: './ruleset/download_sukka_classical.txt',
-  },
-    },
-    icon: `${iconBaseUrl}common/PikPak.svg`,
-    rules: [
-      'RULE-SET,netdisk_foreign,下载',
-      'RULE-SET,download_sukka_domain,下载',
-      'RULE-SET,download_sukka_classical,下载',
-    ],
-  },
-  {
-    name: '游戏',
-    baseOption: selectBaseOption,
-    passAfterDefault: true,
-    providers: {
-  games_foreign: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}category-games-!cn.mrs`,
-    path: './ruleset/games_foreign.mrs',
-  },
-    },
-    icon: `${iconBaseUrl}common/Game.svg`,
-    rules: [
-      'RULE-SET,games_foreign,游戏',
-    ],
-  },
-  {
-    name: '成人',
-    baseOption: selectBaseOption,
-    providers: {
-  adult_foreign: {
-    ...ruleProviderCommonDomain,
-    url: `${mgsBaseUrl}category-porn.mrs`,
-    path: './ruleset/adult_foreign.mrs',
-  },
-  adult_cn: {
-    ...ruleProviderCommonYamlClassical,
-    url: 'https://cdn.jsdelivr.net/gh/geekhuashan/Proxy-Rules@master/hentai-park.yaml',
-    path: './ruleset/adult_cn.yaml',
-  },
-    },
-    icon: `${iconBaseUrl}common/Pornhub(2).svg`,
-    rules: [
-      'RULE-SET,adult_foreign,成人',
-      'RULE-SET,adult_cn,成人',
     ],
   },
   {
@@ -1241,42 +1245,42 @@ function filterAndNormalizeProxies(config) {
 /**
  * 构建地区策略组，可附带自动选择组
  */
-function createRegionGroup(name, icon, proxies, lowAutoProxies = null) {
-  const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
+function createRegionGroup(name, icon, proxies, lowAutoProxies = null, sourceAutoPools = []) {
+  const generateSourceAutoEnabled = ruleOptionsEnable.生成地区自动选择组;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
-  const urlTestName = `${name}-auto`;
-  const lowAutoName = `${name}-low-auto`;
-  const hasLowAuto = Array.isArray(lowAutoProxies) && lowAutoProxies.length > 0;
+  const hideLowRateGroupEnabled = ruleOptionsEnable.隐藏低倍率节点组;
+
+  const sourceAutoNames = sourceAutoPools.flatMap(({ prefix, lowProxies }) => [
+    ...(generateSourceAutoEnabled ? [`${prefix}${name}-Auto`] : []),
+    ...(lowProxies.length > 0 ? [`${prefix}${name}-LowAuto`] : []),
+  ]);
 
   const groups = [
     {
       ...selectBaseOption,
       name,
       icon,
-      proxies: [
-        ...proxies,
-        ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),
-        ...(hasLowAuto ? [lowAutoName] : []),
-      ],
-      hidden: hideManualSelectGroupEnabled,
+      proxies: [...proxies, ...sourceAutoNames],
+      hidden: hideManualSelectGroupEnabled || (name === lowRateRegionName && hideLowRateGroupEnabled),
     },
   ];
 
-  if (generateRegionAutoSelectEnabled) {
-    groups.push({
-      ...urlTestBaseOption,
-      name: urlTestName,
-      proxies,
-    });
-  }
-
-  if (hasLowAuto) {
-    groups.push({
-      ...urlTestBaseOption,
-      name: lowAutoName,
-      icon: `${iconBaseUrl}common/Available(1).svg`,
-      proxies: lowAutoProxies,
-    });
+  for (const { prefix, proxies: sourceProxies, lowProxies } of sourceAutoPools) {
+    if (generateSourceAutoEnabled) {
+      groups.push({
+        ...urlTestBaseOption,
+        name: `${prefix}${name}-Auto`,
+        proxies: sourceProxies,
+      });
+    }
+    if (lowProxies.length > 0) {
+      groups.push({
+        ...urlTestBaseOption,
+        name: `${prefix}${name}-LowAuto`,
+        icon: `${iconBaseUrl}common/Available(1).svg`,
+        proxies: lowProxies,
+      });
+    }
   }
 
   return groups;
@@ -1289,14 +1293,12 @@ function buildRegionGroups(filteredProxies, customProxies) {
   const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
   const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
 
-  const groupDefinitions = allRegionDefinitions.flatMap((region) => {
-    const names = [region.name];
-    if (region.splitBySource) {
-      names.push(...sourcePrefixes.map((prefix) => `${prefix}${region.name}`));
-    }
-    return names.map((name) => ({ name, region }));
-  });
+  const groupDefinitions = allRegionDefinitions.map((region) => ({ name: region.name, region }));
   const regionGroups = Object.fromEntries(groupDefinitions.map(({ name }) => [name, []]));
+  // 来源×地区分桶：仅用于生成按来源拆分的隐藏 auto / low-auto，地区组本身保持汇总
+  const sourceRegionGroups = Object.fromEntries(
+    sourcePrefixes.map((prefix) => [prefix, Object.fromEntries(allRegionDefinitions.map((r) => [r.name, []]))]),
+  );
   const otherProxies = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
@@ -1305,8 +1307,10 @@ function buildRegionGroups(filteredProxies, customProxies) {
 
     const sourcePrefix = sourcePrefixes.find((prefix) => proxy.name.startsWith(prefix));
     for (const region of matchedRegions) {
-      const groupName = region.splitBySource && sourcePrefix ? `${sourcePrefix}${region.name}` : region.name;
-      regionGroups[groupName].push(proxy.name);
+      regionGroups[region.name].push(proxy.name);
+      if (region.splitBySource && sourcePrefix) {
+        sourceRegionGroups[sourcePrefix][region.name].push(proxy.name);
+      }
     }
 
     if (!isRegionProxy) {
@@ -1330,11 +1334,23 @@ function buildRegionGroups(filteredProxies, customProxies) {
       const lowAutoProxies = regionDefinitions.includes(region)
         ? proxies.filter((proxyName) => lowRateNames.has(proxyName))
         : null;
-      return createRegionGroup(name, region.icon, proxies, lowAutoProxies);
+      const sourceAutoPools = region.splitBySource
+        ? sourcePrefixes
+            .map((prefix) => {
+              const pool = sourceRegionGroups[prefix][name];
+              return {
+                prefix,
+                proxies: pool,
+                lowProxies: pool.filter((proxyName) => lowRateNames.has(proxyName)),
+              };
+            })
+            .filter(({ proxies: pool }) => pool.length > 0)
+        : [];
+      return createRegionGroup(name, region.icon, proxies, lowAutoProxies, sourceAutoPools);
     });
 
   if (otherProxies.length > 0) {
-    generatedRegionGroups.push(...createRegionGroup('其他节点', `${iconBaseUrl}common/Global.svg`, otherProxies));
+    generatedRegionGroups.push(...createRegionGroup('OTHER', `${iconBaseUrl}common/Global.svg`, otherProxies));
   }
 
   return generatedRegionGroups;
@@ -1413,6 +1429,10 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
   const groupNamesOfSelect = generatedRegionGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  // 来源 auto/low-auto（url-test）也纳入业务组候选，便于单个业务组固定走某地区某订阅的测速组
+  const sourceAutoGroupNames = generatedRegionGroups
+    .filter((g) => g.type === 'url-test' && sourcePrefixes.some((prefix) => g.name.startsWith(prefix)))
+    .map((g) => g.name);
   const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
   const customGroupNames = customGroup ? [customGroup.name] : [];
 
@@ -1429,7 +1449,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   functionalGroups.push({
     ...selectBaseOption,
     name: '默认代理',
-    proxies: [...groupNamesOfSelect, ...baseGroupNames, ...customGroupNames],
+    proxies: [...groupNamesOfSelect, ...sourceAutoGroupNames, ...baseGroupNames, ...customGroupNames],
     icon: `${iconBaseUrl}common/Proxy.svg`,
   });
 
@@ -1445,16 +1465,16 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   // 广告白名单 + 抢占修复：按目标组启用状态门控，避免默认态组关闭时产生悬空引用。
   // 必须位于 priorityRules（在 prefixRules 之前），否则无法抢占 CN 直连 / 广告拦截。
   const adWhitelistRules = [];
-  if (ruleOptionsEnable['流媒体']) {
+  if (ruleOptionsEnable['Streaming']) {
     adWhitelistRules.push(
-      'DOMAIN,heads-ak.spotify.com.edgesuite.net,流媒体',
-      'DOMAIN,heads-fa.spotify.com,流媒体',
+      'DOMAIN,heads-ak.spotify.com.edgesuite.net,Streaming',
+      'DOMAIN,heads-fa.spotify.com,Streaming',
     );
   }
-  if (ruleOptionsEnable['Tiktok']) {
+  if (ruleOptionsEnable['TikTok']) {
     adWhitelistRules.push(
-      'DOMAIN,analytics.tiktok.com,Tiktok',
-      'DOMAIN,business-api.tiktok.com,Tiktok',
+      'DOMAIN,analytics.tiktok.com,TikTok',
+      'DOMAIN,business-api.tiktok.com,TikTok',
     );
   }
   const preemptionRules = [];
@@ -1481,7 +1501,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const fallbackGroup = {
     ...selectBaseOption,
     name: '漏网之鱼',
-    proxies: ['默认代理', ...customGroupNames, ...baseGroupNames, ...groupNamesOfSelect],
+    proxies: ['默认代理', ...customGroupNames, ...baseGroupNames, ...groupNamesOfSelect, ...sourceAutoGroupNames],
     icon: `${iconBaseUrl}common/Stack.svg`,
   };
 
@@ -1505,6 +1525,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
             ...customGroupNames,
             ...baseGroupNames,
             ...groupNamesOfSelect,
+            ...sourceAutoGroupNames,
             ...(addAllNodesToServiceGroupsEnabled ? allProxiesNames : []),
             ...(svc.direct && !svc.directFirst ? ['CN 直连'] : []),
             ...rejectLastPrefix,
@@ -1532,7 +1553,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
       ...functionalGroups.map((g) => g.name),
       ...customGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
-      ...generatedRegionGroups.filter((g) => !g.name.endsWith('-low-auto')).map((g) => g.name),
+      ...generatedRegionGroups.filter((g) => !g.name.endsWith('-LowAuto')).map((g) => g.name),
     ],
     icon: `${iconBaseUrl}common/Global.svg`,
   };
