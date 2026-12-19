@@ -144,17 +144,17 @@ const directProxies = [
 ];
 
 // 图标 URL 公共前缀
-const iconBaseUrl = 'https://cdn.jsdelivr.net/gh/aaANDkk/Qure_Style_SVG@main/icon/svg/';
-const myclashIconBaseUrl = 'https://cdn.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/';
-const oasisicIconBaseUrl = 'https://cdn.jsdelivr.net/gh/Hawaiine/Oasisic-Icons@main/icons/';
+const iconBaseUrl = 'https://fastly.jsdelivr.net/gh/aaANDkk/Qure_Style_SVG@main/icon/svg/';
+const myclashIconBaseUrl = 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/';
+const oasisicIconBaseUrl = 'https://fastly.jsdelivr.net/gh/Hawaiine/Oasisic-Icons@main/icons/';
 
 // 规则集 URL 公共前缀
-const mgsBaseUrl = 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/';
-const mgiBaseUrl = 'https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/';
-const awaBaseUrl = 'https://cdn.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/';
-const sukBaseUrl = 'https://cdn.jsdelivr.net/gh/SukkaLab/ruleset.skk.moe@master/Clash/';
-const accBaseUrl = 'https://cdn.jsdelivr.net/gh/Accademia/Additional_Rule_For_Clash@main/Bank/';
-const fakeIpFilterUrl = 'https://cdn.jsdelivr.net/gh/wwqgtxx/clash-rules@release/fakeip-filter.mrs';
+const mgsBaseUrl = 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/';
+const mgiBaseUrl = 'https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/';
+const awaBaseUrl = 'https://fastly.jsdelivr.net/gh/TG-Twilight/AWAvenue-Ads-Rule@main/Filters/';
+const sukBaseUrl = 'https://fastly.jsdelivr.net/gh/SukkaLab/ruleset.skk.moe@master/Clash/';
+const accBaseUrl = 'https://fastly.jsdelivr.net/gh/Accademia/Additional_Rule_For_Clash@main/Bank/';
+const fakeIpFilterUrl = 'https://fastly.jsdelivr.net/gh/wwqgtxx/clash-rules@release/fakeip-filter.mrs';
 
 // 定义地区策略组
 const regionDefinitions = [
@@ -918,7 +918,7 @@ const serviceConfigs = [
   },
   adult_cn: {
     ...ruleProviderCommonYamlClassical,
-    url: 'https://cdn.jsdelivr.net/gh/geekhuashan/Proxy-Rules@master/hentai-park.yaml',
+    url: 'https://fastly.jsdelivr.net/gh/geekhuashan/Proxy-Rules@master/hentai-park.yaml',
     path: './ruleset/adult_cn.yaml',
   },
     },

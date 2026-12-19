@@ -40,7 +40,7 @@ https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bettbox-override
 国内加速链接（无法直连 GitHub 时使用）：
 
 ```text
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
+https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
 ```
 
 ### 客户端适配
@@ -258,8 +258,26 @@ https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bett-full.js
 ```
 
 ```text
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/bett-full.js
+https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/bett-full.js
 ```
+
+- **[flclash-full.js](/flclash-full.js)**：`bett-full.js` 的 FlClash（Concord 内核）适配版，完整保留三家组合订阅、三字码地区组、倍率/低倍率/家宽组与全部业务分流。按上游 FlClash/Concord 适配规范移除 `Compatible_With_Bettbox`、`external-controller`、`external-ui`、`external-ui-url`、`sniffer` 等 Concord 不读取或会告警的字段，并显式写入 Concord 兼容的 `tun`（`strict-route: false`，便于 Windows 访问局域网 OpenWrt）。
+
+```text
+https://raw.githubusercontent.com/gaomolan/mihomo-override/main/flclash-full.js
+```
+
+```text
+https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-full.js
+```
+
+**FlClash 脚本模式导入要点**
+
+1. 先在「设置 → 关于 / 核心状态」确认内核显示为 `concord`；若仍为 `mihomo`，请改用 `bett-full.js`，两套脚本不要混用。
+2. 配置页选中机场订阅 → 编辑配置 → 将「扩展模式」切换为**脚本模式**（标准模式只附加规则，不会改写整份配置）。
+3. 「前往配置脚本」→「通过URL导入」粘贴上方任一链接，保存后重新应用配置或重启内核。
+4. 「网络 → 覆写项」中的 **DNS 覆写项与 TUN 覆写项请留空**，否则会覆盖脚本内置的 DNS 分流与 TUN 设置，导致解析异常或流量误判。
+5. Windows 上如需彻底避免 DNS 泄露，请关闭系统「智能多宿主名称解析」；本脚本已关闭 `strict-route` 以便访问局域网 OpenWrt，请勿在 FlClash 覆写项中再开启严格路由。
 
 - **[openclash-full.conf](/openclash-full.conf)**：由 `bett-full.js` 生成的 OpenClash YAML 覆写配置（监听与 Fake-IP 网段由 OpenClash 接管，`find-process-mode: 'off'`，内含特定订阅节点名）。
 
@@ -268,7 +286,7 @@ https://raw.githubusercontent.com/gaomolan/mihomo-override/main/openclash-full.c
 ```
 
 ```text
-https://cdn.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-full.conf
+https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-full.conf
 ```
 
 </details>
