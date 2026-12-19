@@ -3,11 +3,11 @@
  * GitHub 直链：https://raw.githubusercontent.com/gaomolan/mihomo-override/main/flclash-full.js
  * 国内加速链接：https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-full.js
  *
- * 基于本仓库 bett-full.js 派生，按 FlClash/Concord 兼容性裁剪：
- * 移除 Bettbox 专用常量、external-controller、external-ui、external-ui-url、path-in-bundle、
- * tun.stack / tun.auto-redirect、sniffer、inline rule-provider 等字段；
- * 显式写入 Concord 兼容的 tun（congestion-controller: bbr，对齐上游 2026-12-19 规范），
- * strict-route 设为 false 以便 Windows 访问局域网 OpenWrt；可选生成地区智能选择（Smart）组。
+ * 自动由 build.mjs 从 bett-full.js 生成，请勿直接手改。
+ * 按 FlClash/Concord 兼容性裁剪：移除 Bettbox 专用常量、external-controller、external-ui、
+ * external-ui-url、tun.stack / tun.auto-redirect、sniffer、inline rule-provider 等字段；
+ * 显式写入 Concord 兼容的 tun（congestion-controller: bbr），strict-route 设为 false
+ * 以便 Windows 访问局域网 OpenWrt；可选生成地区智能选择（Smart）组。
  * 配套要求：FlClash 扩展模式选「脚本模式」，DNS / TUN 覆写项留空。
  */
 
@@ -244,7 +244,7 @@ const homeRegionDefinitions = [
 const allRegionDefinitions = [...regionDefinitions, ...rateRegionDefinitions, ...homeRegionDefinitions];
 
 // Rule Providers 通用配置
-// Concord 版：不写入 rule-provider 的 proxy 字段（concordScript.js 亦不使用），避免 unknown_key 告警。
+// Concord 版：不写入 rule-provider 的 proxy 字段，避免 unknown_key 告警。
 const ruleProviderCommonDomain = {
   type: 'http',
   format: 'mrs',
@@ -351,7 +351,7 @@ const baseRuleProviders = {
 };
 
 // 策略组公共配置
-// Concord 版：移除 expected-status（concordScript.js 的 groupBaseOption 不含此键），避免 unknown_key 告警。
+// Concord 版：移除 expected-status，避免 unknown_key 告警。
 const groupBaseOption = {
   timeout: 5000,
   url: 'https://www.gstatic.com/generate_204',
@@ -2571,9 +2571,7 @@ function main(config) {
   newConfig['tcp-concurrent'] = true;
   newConfig['keep-alive-interval'] = 15;
   newConfig['find-process-mode'] = newConfig.rules.some(rule => rule.startsWith('PROCESS-NAME,')) ? 'strict' : 'off';
-
-  // Concord 版：移除 mihomo 专用 geo-auto-update、external-controller、external-ui、external-ui-url。
-  // FlClash 内嵌 Concord 时自管监听与面板，写入 external-controller 只会触发 host_owned_key 告警。
+  // Concord 版：移除 geo-auto-update、external-controller、external-ui、external-ui-url。
 
   newConfig['profile'] = {
     'store-selected': true,
@@ -2588,11 +2586,8 @@ function main(config) {
     interval: 360,
   };
 
-  // Concord 兼容版 TUN（对齐上游 2026-12-19 concordScript.js）：不写入 stack / auto-redirect，
-  // congestion-controller 使用 Concord 原生支持的 bbr（不写 bbr3 / bbr3+ / stack / auto-redirect）。
-  // strict-route 设为 false：Windows 下开启严格路由会拦截到局域网 OpenWrt 的流量，导致无法访问局域网网关，
-  // 防泄露改由 dns-hijack + fake-ip 分流承担；请勿在 FlClash 覆写项里再开启严格路由。
-  // route-exclude-address 在 concordScript.js 中未使用，为避免 unknown_key 告警同样不写入。
+  // Concord 兼容版 TUN（不写入 stack / auto-redirect / route-exclude-address，避免 unknown_key 告警）。
+  // strict-route 设为 false：Windows 下开启严格路由会拦截到局域网 OpenWrt 的流量。
   newConfig['tun'] = {
     enable: true,
     'auto-route': true,
@@ -2601,8 +2596,6 @@ function main(config) {
     'congestion-controller': 'bbr',
     'dns-hijack': ['any:53', 'tcp://any:53'],
   };
-
-  // Concord 版：移除 sniffer。concordScript.js 未写入该字段，避免 unknown_key 告警。
 
   newConfig['proxies'] = [...mappedProxies, ...customProxies, ...directProxies];
   newConfig['proxy-groups'] = [

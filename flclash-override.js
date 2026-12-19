@@ -3,15 +3,16 @@
  * GitHub 直链：https://raw.githubusercontent.com/gaomolan/mihomo-override/main/flclash-override.js
  * 国内加速链接：https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-override.js
  *
- * 基于本仓库 bettbox-override.js 派生：
- * - 移除 Bettbox 专用常量、external-controller、external-ui、external-ui-url、sniffer、inline rule-provider、
- *   rule-provider.proxy、groupBaseOption.expected-status 等 Concord 不读取或触发告警的字段；
- * - 显式写入 Concord 兼容版 tun（strict-route: true、congestion-controller: 'bbr'，不含 stack / auto-redirect / bbr3）；
- * - 默认开启 Concord 原生地区智能选择（Smart）组（生成地区智能选择组: true）。
+ * 自动由 build.mjs 从 bettbox-override.js 生成，请勿直接手改。
+ * 按 FlClash/Concord 兼容性裁剪：移除 Bettbox 专用常量、external-controller、external-ui、
+ * external-ui-url、sniffer、inline rule-provider、rule-provider.proxy、groupBaseOption.expected-status
+ * 等 Concord 不读取或触发告警的字段；显式写入 Concord 兼容的 tun（congestion-controller: bbr），
+ * strict-route 设为 false 以便 Windows 访问局域网 OpenWrt；可选生成地区智能选择（Smart）组。
  * 配套要求：FlClash 扩展模式选「脚本模式」，DNS / TUN 覆写项留空。
  */
 
 // --- 静态配置区域 ---
+
 
 /**
  * 自定义配置选项
@@ -46,8 +47,8 @@ const ruleOptionsEnable = {
 
   // 以下为非分流策略配置
   FCM: true, // GoogleFCM服务
-  生成地区智能选择组: true, // 是否生成地区智能选择（Smart）策略组（Concord 原生支持）
   生成地区自动选择组: true, // 是否生成地区自动选择策略组
+  生成地区智能选择组: true, // 是否生成地区智能选择（Smart）策略组（Concord 原生支持）
   隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
   生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
   生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
@@ -231,7 +232,8 @@ const homeRegionDefinitions = [
 // 全部策略组定义（地区 + 倍率 + 家宽），统一用于节点匹配与归类
 const allRegionDefinitions = [...regionDefinitions, ...rateRegionDefinitions, ...homeRegionDefinitions];
 
-// Rule Providers 通用配置（Concord 版不写 proxy 字段）
+// Rule Providers 通用配置
+// Concord 版：不写入 rule-provider 的 proxy 字段，避免 unknown_key 告警。
 const ruleProviderCommonDomain = {
   type: 'http',
   format: 'mrs',
@@ -337,7 +339,8 @@ const baseRuleProviders = {
   },
 };
 
-// 策略组公共配置（Concord 版不含 expected-status）
+// 策略组公共配置
+// Concord 版：移除 expected-status，避免 unknown_key 告警。
 const groupBaseOption = {
   timeout: 5000,
   url: 'https://www.gstatic.com/generate_204',
@@ -363,7 +366,7 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
-// 智能选择（Smart）策略组通用配置（Concord 原生支持，不含 policy-priority）
+// smart策略组通用配置（Concord 原生支持：不写 policy-priority）
 const smartBaseOption = {
   ...groupBaseOption,
   type: 'smart',
@@ -486,6 +489,7 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}common/Anthropic.svg`,
     rules: [
       'RULE-SET,anthropic,Claude',
+      // Concord 版：原 inline rule-provider anthropic_core 改为普通域名规则，避免 inline 类型告警。
       'DOMAIN-SUFFIX,anthropic.com,Claude',
       'DOMAIN-SUFFIX,claude.ai,Claude',
     ],
@@ -504,6 +508,7 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}common/Antigravity.svg`,
     rules: [
       'RULE-SET,ai_foreign,AI',
+      // Concord 版：原 inline rule-provider tech_forums 改为普通域名规则，避免 inline 类型告警。
       'DOMAIN-SUFFIX,v2ex.com,AI',
       'DOMAIN-SUFFIX,v2ex.co,AI',
       'DOMAIN-SUFFIX,linux.do,AI',
@@ -1053,11 +1058,6 @@ const serviceConfigs = [
   },
 ];
 
-/**
- * 适配 Bettbox 策略组开关
- * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组。
- */
-
 // ---节点过滤、重命名及验证---
 
 /**
@@ -1226,8 +1226,8 @@ function createRegionGroup(name, icon, proxies, lowAutoProxies = null, isGeograp
   const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
   const generateSmartSelectEnabled = ruleOptionsEnable.生成地区智能选择组 && isGeographicRegion;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
-  const smartName = `${name}-智能选择`;
   const urlTestName = `${name}-auto`;
+  const smartName = `${name}-智能选择`;
   const lowAutoName = `${name}-low-auto`;
   const hasLowAuto = Array.isArray(lowAutoProxies) && lowAutoProxies.length > 0;
 
@@ -1238,9 +1238,9 @@ function createRegionGroup(name, icon, proxies, lowAutoProxies = null, isGeograp
       icon,
       proxies: [
         ...(generateSmartSelectEnabled ? [smartName] : []),
+        ...proxies,
         ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),
         ...(hasLowAuto ? [lowAutoName] : []),
-        ...proxies,
       ],
       hidden: hideManualSelectGroupEnabled,
     },
@@ -2433,6 +2433,7 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
       'rule-set:private',
       'rule-set:fakeip_filter',
       'rule-set:cn',
+      // Concord 版：原 inline rule-provider fake_ip_compat 改为直接写域名模式，避免 inline 类型告警。
       '+.msftconnecttest.com',
       '+.msftncsi.com',
       'rule-set:remote_mesh',
@@ -2476,7 +2477,7 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
 // --- 主入口 ---
 
 /**
- * 主入口：覆写机场订阅配置，生成完整 mihomo 配置
+ * 主入口：覆写机场订阅配置，生成完整 FlClash（Concord 内核）配置
  */
 function main(config) {
   const newConfig = {};
@@ -2529,6 +2530,8 @@ function main(config) {
   newConfig['find-process-mode'] = newConfig.rules.some(rule => rule.startsWith('PROCESS-NAME,')) ? 'strict' : 'off';
   newConfig['geo-auto-update'] = false;
 
+  // Concord 版：移除 external-controller、external-ui、external-ui-url。
+
   newConfig['profile'] = {
     'store-selected': true,
     'store-fake-ip': true,
@@ -2542,7 +2545,8 @@ function main(config) {
     interval: 360,
   };
 
-  // Concord 兼容版 TUN（对齐上游 2026-12-19 规范：使用 bbr，不写 stack / auto-redirect / bbr3）
+  // Concord 兼容版 TUN（不写入 stack / auto-redirect / route-exclude-address，避免 unknown_key 告警）。
+  // strict-route 设为 false：Windows 下开启严格路由会拦截到局域网 OpenWrt 的流量。
   newConfig['tun'] = {
     enable: true,
     'auto-route': true,
