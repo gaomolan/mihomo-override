@@ -1,5 +1,8 @@
 /**
- * FlClash 全量覆写脚本（Concord 内核版）
+ * 个人自用多订阅覆写脚本（FlClash Concord 内核版）
+ * GitHub 直链：https://raw.githubusercontent.com/gaomolan/mihomo-override/main/flclash-full.js
+ * 国内加速链接：https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-full.js
+ *
  * 基于本仓库 bett-full.js 派生，按 FlClash/Concord 兼容性裁剪：
  * 移除 Bettbox 专用常量、external-controller、external-ui、external-ui-url、path-in-bundle、
  * tun.stack / tun.auto-redirect、sniffer、inline rule-provider 等字段；

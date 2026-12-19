@@ -1,5 +1,7 @@
 /**
- * 
+ * Mihomo 内核通用覆写脚本（原生适配 Bettbox 图形化开关）
+ * GitHub 直链：https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bettbox-override.js
+ * 国内加速链接：https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/bettbox-override.js
  */
 
 // --- 静态配置区域 ---

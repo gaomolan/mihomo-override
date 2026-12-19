@@ -1,5 +1,7 @@
 /**
- * 
+ * 个人自用多订阅覆写脚本（Mihomo / Bettbox 版）
+ * GitHub 直链：https://raw.githubusercontent.com/gaomolan/mihomo-override/main/bett-full.js
+ * 国内加速链接：https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/bett-full.js
  */
 
 // --- 静态配置区域 ---
