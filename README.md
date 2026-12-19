@@ -154,6 +154,7 @@ https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-override.js
 | [wwqgtxx/clash-rules](https://github.com/wwqgtxx/clash-rules)                                 | `.mrs` | Fake-IP 过滤        | `fakeip-filter.mrs`                                                                                                                                                                                                            |
 | [SukkaLab/ruleset.skk.moe](https://github.com/SukkaLab/ruleset.skk.moe)                       | `text` | 下载                | `domainset/download.txt`、`non_ip/download.txt`                                                                                                                                                                                |
 | [Accademia/Additional_Rule_For_Clash](https://github.com/Accademia/Additional_Rule_For_Clash) | `yaml` | 港新金融 / 国际银行 | `BankHK`、`BankSG`、`BankUS`、`BankUK`、`BankDE`、`BankFR`、`BankNL`、`BankJP`                                                                                                                                                 |
+| [geekhuashan/Proxy-Rules](https://github.com/geekhuashan/Proxy-Rules)                         | `yaml` | 成人（自用变体）    | `hentai-park.yaml`（Hentai-Park 中文长尾规则，搭配 `MetaCubeX` 的 `category-porn.mrs`）                                                                                                                                      |
 
 </details>
 
@@ -323,6 +324,7 @@ https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/openclash-full.conf
 - [SukkaLab/ruleset.skk.moe](https://github.com/SukkaLab/ruleset.skk.moe)（下载分流规则集）
 - [Accademia/Additional_Rule_For_Clash](https://github.com/Accademia/Additional_Rule_For_Clash)（国际与港新银行分流规则）
 - [wwqgtxx/clash-rules](https://github.com/wwqgtxx/clash-rules)（Fake-IP 过滤规则集）
+- [geekhuashan/Proxy-Rules](https://github.com/geekhuashan/Proxy-Rules)（Hentai-Park 中文长尾规则集）
 - [aaANDkk/Qure_Style_SVG](https://github.com/aaANDkk/Qure_Style_SVG)（策略组 SVG 图标库）
 - [Hawaiine/Oasisic-Icons](https://github.com/Hawaiine/Oasisic-Icons)（补充策略组图标库）
 
