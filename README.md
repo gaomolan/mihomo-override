@@ -142,19 +142,19 @@ https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-override.js
 <details>
 <summary>展开查看全部引用规则集清单</summary>
 
-| 上游来源                                                                                      | 格式   | 用途分组            | 包含规则集                                                                                                                                                                                                                     |
-|:--------------------------------------------------------------------------------------------- |:------:|:------------------- |:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 基础直连与 DNS      | `geosite/cn`、`geoip/cn`、`geosite/private`、`geoip/private`、`apple@cn`、`microsoft@cn`、`douyin`、`steam@cn`、`category-game-platforms-download@cn`、`category-games-cn`、`synology`、`tailscale`、`category-remote-control` |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 常驻核心组          | `category-ai-!cn`、`google`（域名 + IP）、`meta`、`microsoft`、`apple`                                                                                                                                                         |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 常用按需组          | `googlefcm`、`anthropic`、`tiktok@!cn`、`twitter`（域名 + IP）、`telegram`（域名 + IP）、`signal`、`line`、`discord`                                                                                                           |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 流媒体              | `youtube`、`apple-tvplus`、`apple-music`、`netflix`（域名 + IP）、`disney`、`hbo`、`primevideo`、`spotify`、`twitch`                                                                                                           |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 金融与券商          | `paypal`、`ibkr`、`schwab`、`ifast`、`category-cryptocurrency`、`futu`、`itiger`、`longbridge`、`hsbc`、`standardchartered`、`stripe`、`wise`                                                                                  |
-| [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)                       | `.mrs` | 下载、游戏与穿透    | `category-netdisk-!cn`、`category-games-!cn`、`category-proxy-tunnels`                                                                                                                                                         |
-| [TG-Twilight/AWAvenue-Ads-Rule](https://github.com/TG-Twilight/AWAvenue-Ads-Rule)             | `.mrs` | 净化拦截            | `AWAvenue-Ads-Rule-Clash-No.Unwelcome.mrs`                                                                                                                                                                                     |
-| [wwqgtxx/clash-rules](https://github.com/wwqgtxx/clash-rules)                                 | `.mrs` | Fake-IP 过滤        | `fakeip-filter.mrs`                                                                                                                                                                                                            |
-| [SukkaLab/ruleset.skk.moe](https://github.com/SukkaLab/ruleset.skk.moe)                       | `text` | 下载                | `domainset/download.txt`、`non_ip/download.txt`                                                                                                                                                                                |
-| [Accademia/Additional_Rule_For_Clash](https://github.com/Accademia/Additional_Rule_For_Clash) | `yaml` | 港新金融 / 国际银行 | `BankHK`、`BankSG`、`BankUS`、`BankUK`、`BankDE`、`BankFR`、`BankNL`、`BankJP`                                                                                                                                                 |
-| [geekhuashan/Proxy-Rules](https://github.com/geekhuashan/Proxy-Rules)                         | `yaml` | 成人（自用变体）    | `hentai-park.yaml`（Hentai-Park 中文长尾规则，搭配 `MetaCubeX` 的 `category-porn.mrs`）                                                                                                                                      |
+| 用途分组 | 包含规则集 | 格式 | 上游来源 |
+|:--- |:--- |:---:|:--- |
+| 基础直连与 DNS | `geosite/cn` `geoip/cn` `geosite/private` `geoip/private`<br>`apple@cn` `microsoft@cn` `douyin` `steam@cn` `category-games-cn` `category-game-platforms-download@cn`<br>`synology` `tailscale` `category-remote-control` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 常驻核心组 | `category-ai-!cn` `google`（域名+IP） `meta` `microsoft` `apple` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 常用按需组 | `googlefcm` `anthropic` `tiktok@!cn`<br>`twitter`（域名+IP） `telegram`（域名+IP） `signal` `line` `discord` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 流媒体 | `youtube` `netflix`（域名+IP） `disney` `hbo` `primevideo` `twitch`<br>`apple-tvplus` `apple-music` `spotify` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 金融与券商 | `paypal` `stripe` `wise` `category-cryptocurrency`<br>`ibkr` `schwab` `ifast` `futu` `itiger` `longbridge` `hsbc` `standardchartered` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 网盘 / 游戏 / 穿透 | `category-netdisk-!cn` `category-games-!cn` `category-proxy-tunnels` | `.mrs` | [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) |
+| 净化拦截 | `AWAvenue-Ads-Rule-Clash-No.Unwelcome.mrs` | `.mrs` | [AWAvenue](https://github.com/TG-Twilight/AWAvenue-Ads-Rule) |
+| Fake-IP 过滤 | `fakeip-filter.mrs` | `.mrs` | [wwqgtxx](https://github.com/wwqgtxx/clash-rules) |
+| 下载分流 | `domainset/download.txt` `non_ip/download.txt` | `text` | [SukkaLab](https://github.com/SukkaLab/ruleset.skk.moe) |
+| 境外银行 | `BankHK` `BankSG` `BankUS` `BankUK` `BankDE` `BankFR` `BankNL` `BankJP` | `yaml` | [Accademia](https://github.com/Accademia/Additional_Rule_For_Clash) |
+| 成人（自用变体） | `hentai-park.yaml`（搭配 `MetaCubeX` 的 `category-porn.mrs`） | `yaml` | [geekhuashan](https://github.com/geekhuashan/Proxy-Rules) |
 
 </details>
 
