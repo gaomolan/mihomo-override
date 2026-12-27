@@ -107,11 +107,11 @@ https://fastly.jsdelivr.net/gh/gaomolan/mihomo-override@main/flclash-override.js
 
 采用 [AWAvenue-Ads-Rule](https://github.com/TG-Twilight/AWAvenue-Ads-Rule)（秋风广告规则）的 `No.Unwelcome`（`.mrs`）变体：
 
-| 规则分类      | 覆盖内容                              | 本脚本策略 |
-|:------------- |:------------------------------------- |:----------:|
-| **Ads**       | 常见应用与网页广告                    | 拦截       |
-| **Privacy**   | 隐私追踪与数据统计                    | 拦截       |
-| **Unwelcome** | 强更检测、云控下发、推送通道、PCDN 等 | 放行       |
+| 规则分类      | 覆盖内容                              |
+|:------------- |:------------------------------------- |
+| **Ads**       | 常见应用与网页广告                    |
+| **Privacy**   | 隐私追踪与数据统计                    |
+| **Unwelcome** | 强更检测、云控下发、推送通道、PCDN 等 |
 
 选用 `No.Unwelcome` 可在去广告与防追踪的同时，避免误拦软件正常更新检测或业务功能。拦截规则之前还内置了 Spotify 与 TikTok 必要业务域名白名单（随对应分组开关生效），防止误杀。
 
