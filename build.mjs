@@ -79,8 +79,9 @@ function buildFlClashHeader(variant) {
  * 自动由 build.mjs 从 bettbox-override.js 生成，请勿直接手改。
  * 按 FlClash/Concord 兼容性裁剪：移除 Bettbox 专用常量、external-controller、external-ui、
  * external-ui-url、sniffer、inline rule-provider、rule-provider.proxy、groupBaseOption.expected-status
- * 等 Concord 不读取或触发告警的字段；显式写入 Concord 兼容的 tun（congestion-controller: bbr），
- * strict-route 设为 false 以便 Windows 访问局域网 OpenWrt；可选生成地区智能选择（Smart）组。
+ * 等 Concord 不读取或触发告警的字段，并过滤 tailscale 类型节点；
+ * 显式写入 Concord 兼容的 tun（congestion-controller: bbr、strict-route: true）；
+ * 仅保留 Concord 原生智能选择（Smart）策略组（移除所有 url-test 自动选择组）。
  * 配套要求：FlClash 扩展模式选「脚本模式」，DNS / TUN 覆写项留空。
  */`;
 }
@@ -153,7 +154,7 @@ const smartBaseOption = {
   interval: 600,
   lazy: true,
   tolerance: 50,
-  'exclude-type': 'DIRECT',
+  'exclude-type': 'direct',
   icon: \`\${myclashIconBaseUrl}Smart.svg\`,
   hidden: true,
 };`;
@@ -189,21 +190,35 @@ function toFlClash(source, variant) {
     `${variant}: Compatible_With_Bettbox.policyGroupOptions`
   );
 
-  // 3. 添加 Smart 开关（保留与各端现有默认值一致）
-  const smartDefault = variant === 'override' ? 'true' : 'false';
-  out = replaceExact(
-    out,
-    `  生成地区自动选择组: true, // 是否生成地区自动选择策略组\n`,
-    `  生成地区自动选择组: true, // 是否生成地区自动选择策略组\n  生成地区智能选择组: ${smartDefault}, // 是否生成地区智能选择（Smart）策略组（Concord 原生支持）\n`,
-    `${variant}: smart toggle`
-  );
+  // 3. Smart 开关配置（override 版只保留 Smart 移除 url-test；full 版保留按来源拆分并附带可选 Smart）
+  if (variant === 'override') {
+    out = replaceExact(
+      out,
+      `  自动选择: true, // 是否启用自动选择策略组\n`,
+      `  智能选择: true, // 是否启用智能选择（Smart）策略组（Concord 原生支持）\n`,
+      `${variant}: base smart toggle`
+    );
+    out = replaceExact(
+      out,
+      `  生成地区自动选择组: true, // 是否生成地区自动选择策略组\n`,
+      `  生成地区智能选择组: true, // 是否生成地区智能选择（Smart）策略组（Concord 原生支持）\n`,
+      `${variant}: region smart toggle`
+    );
+  } else {
+    out = replaceExact(
+      out,
+      `  生成地区自动选择组: true, // 是否生成地区自动选择策略组\n`,
+      `  生成地区自动选择组: true, // 是否生成地区自动选择策略组\n  生成地区智能选择组: false, // 是否生成地区智能选择（Smart）策略组（Concord 原生支持）\n`,
+      `${variant}: smart toggle`
+    );
+  }
 
-  // 4. Concord 低倍率正则补充「实验性」
+  // 4. Concord 版过滤 tailscale 类型节点（Concord proxies 不支持 type: tailscale，避免 proxy_quarantined 告警）
   out = replaceExact(
     out,
-    `下载|低倍|免费|(?<![A-Za-z])free(?![A-Za-z])/i,`,
-    `下载|低倍|免费|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,`,
-    `${variant}: lowRate regex`
+    `    if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns') return false;\n`,
+    `    if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns' || type === 'tailscale') return false;\n`,
+    `${variant}: filter tailscale proxy type`
   );
 
   // 5. rule-provider 通用配置移除 proxy: 'DIRECT'
@@ -257,18 +272,33 @@ function toFlClash(source, variant) {
   // 7. groupBaseOption 移除 expected-status
   out = replaceExact(
     out,
-    `// 策略组公共配置\nconst groupBaseOption = {\n  timeout: 5000,\n  url: 'https://www.gstatic.com/generate_204',\n  'expected-status': 204,\n`,
-    `// 策略组公共配置\n// Concord 版：移除 expected-status，避免 unknown_key 告警。\nconst groupBaseOption = {\n  timeout: 5000,\n  url: 'https://www.gstatic.com/generate_204',\n`,
+    `// 策略组公共配置\nconst groupBaseOption = {\n  timeout: 5000,\n  url: 'https://cp.cloudflare.com/generate_204',\n  'expected-status': 204,\n`,
+    `// 策略组公共配置\n// Concord 版：移除 expected-status，避免 unknown_key 告警。\nconst groupBaseOption = {\n  timeout: 5000,\n  url: 'https://cp.cloudflare.com/generate_204',\n`,
     `${variant}: groupBaseOption`
   );
 
-  // 8. 注入 smartBaseOption
-  out = replaceExact(
-    out,
-    `  icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  hidden: true,\n};\n`,
-    `  icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  hidden: true,\n};\n\n${SMART_BASE_OPTION_BLOCK}\n`,
-    `${variant}: smartBaseOption`
-  );
+  // 8. 注入 smartBaseOption（override 版直接以 smartBaseOption 替代 urlTestBaseOption，并替换基础组自动选择→智能选择）
+  if (variant === 'override') {
+    out = replaceExact(
+      out,
+      `// url-test策略组通用配置\nconst urlTestBaseOption = {\n  ...groupBaseOption,\n  type: 'url-test',\n  interval: 600,\n  lazy: true,\n  tolerance: 50,\n  'exclude-type': 'direct',\n  icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  hidden: true,\n};\n`,
+      `${SMART_BASE_OPTION_BLOCK}\n`,
+      `${variant}: replace urlTestBaseOption with smartBaseOption`
+    );
+    out = replaceExact(
+      out,
+      `  {\n    name: '自动选择',\n    baseOption: urlTestBaseOption,\n    includeAll: true,\n    icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  },\n`,
+      `  {\n    name: '智能选择',\n    baseOption: smartBaseOption,\n    includeAll: true,\n    icon: \`\${myclashIconBaseUrl}Smart.svg\`,\n  },\n`,
+      `${variant}: replace 自动选择 with 智能选择`
+    );
+  } else {
+    out = replaceExact(
+      out,
+      `  icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  hidden: true,\n};\n`,
+      `  icon: \`\${iconBaseUrl}common/Auto.svg\`,\n  hidden: true,\n};\n\n${SMART_BASE_OPTION_BLOCK}\n`,
+      `${variant}: smartBaseOption`
+    );
+  }
 
   // 9. createRegionGroup 支持可选 Smart 策略组
   if (variant === 'full') {
@@ -299,33 +329,9 @@ function toFlClash(source, variant) {
   } else {
     out = replaceExact(
       out,
-      `function createRegionGroup(name, icon, proxies, lowAutoProxies = null) {`,
-      `function createRegionGroup(name, icon, proxies, lowAutoProxies = null, isGeographicRegion = false) {`,
-      `${variant}: createRegionGroup sig`
-    );
-    out = replaceExact(
-      out,
-      `  const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;\n`,
-      `  const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;\n  const generateSmartSelectEnabled = ruleOptionsEnable.生成地区智能选择组 && isGeographicRegion;\n`,
-      `${variant}: generateSmartSelectEnabled`
-    );
-    out = replaceExact(
-      out,
-      `  const urlTestName = \`\${name}-auto\`;\n`,
-      `  const urlTestName = \`\${name}-auto\`;\n  const smartName = \`\${name}-智能选择\`;\n`,
-      `${variant}: smartName`
-    );
-    out = replaceExact(
-      out,
-      `        ...proxies,\n        ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),\n`,
-      `        ...(generateSmartSelectEnabled ? [smartName] : []),\n        ...proxies,\n        ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),\n`,
-      `${variant}: smart ref in select`
-    );
-    out = replaceExact(
-      out,
-      `  if (generateRegionAutoSelectEnabled) {\n    groups.push({\n      ...urlTestBaseOption,\n      name: urlTestName,\n      proxies,\n    });\n  }\n`,
-      `  if (generateSmartSelectEnabled) {\n    groups.push({\n      ...smartBaseOption,\n      name: smartName,\n      proxies,\n    });\n  }\n\n  if (generateRegionAutoSelectEnabled) {\n    groups.push({\n      ...urlTestBaseOption,\n      name: urlTestName,\n      proxies,\n    });\n  }\n`,
-      `${variant}: smart group body`
+      `function createRegionGroup(name, icon, proxies, lowAutoProxies = null) {\n  const generateRegionAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;\n  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;\n  const urlTestName = \`\${name}-auto\`;\n  const lowAutoName = \`\${name}-low-auto\`;\n  const hasLowAuto = Array.isArray(lowAutoProxies) && lowAutoProxies.length > 0;\n\n  const groups = [\n    {\n      ...selectBaseOption,\n      name,\n      icon,\n      proxies: [\n        ...proxies,\n        ...(generateRegionAutoSelectEnabled ? [urlTestName] : []),\n        ...(hasLowAuto ? [lowAutoName] : []),\n      ],\n      hidden: hideManualSelectGroupEnabled,\n    },\n  ];\n\n  if (generateRegionAutoSelectEnabled) {\n    groups.push({\n      ...urlTestBaseOption,\n      name: urlTestName,\n      proxies,\n    });\n  }\n\n  if (hasLowAuto) {\n    groups.push({\n      ...urlTestBaseOption,\n      name: lowAutoName,\n      icon: \`\${iconBaseUrl}common/Available(1).svg\`,\n      proxies: lowAutoProxies,\n    });\n  }\n\n  return groups;\n}`,
+      `function createRegionGroup(name, icon, proxies, lowAutoProxies = null, isGeographicRegion = false) {\n  const generateSmartSelectEnabled = ruleOptionsEnable.生成地区智能选择组 && isGeographicRegion;\n  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;\n  const smartName = \`\${name}-智能选择\`;\n  const lowSmartName = \`\${name}-低倍率智能\`;\n  const hasLowSmart = generateSmartSelectEnabled && Array.isArray(lowAutoProxies) && lowAutoProxies.length > 0;\n\n  const groups = [\n    {\n      ...selectBaseOption,\n      name,\n      icon,\n      proxies: [\n        ...(generateSmartSelectEnabled ? [smartName] : []),\n        ...(hasLowSmart ? [lowSmartName] : []),\n        ...proxies,\n      ],\n      hidden: hideManualSelectGroupEnabled,\n    },\n  ];\n\n  if (generateSmartSelectEnabled) {\n    groups.push({\n      ...smartBaseOption,\n      name: smartName,\n      proxies,\n    });\n  }\n\n  if (hasLowSmart) {\n    groups.push({\n      ...smartBaseOption,\n      name: lowSmartName,\n      icon: \`\${iconBaseUrl}common/Available(1).svg\`,\n      proxies: lowAutoProxies,\n    });\n  }\n\n  return groups;\n}`,
+      `${variant}: createRegionGroup smart-only`
     );
     out = replaceExact(
       out,
@@ -354,7 +360,7 @@ function toFlClash(source, variant) {
     out = replaceExact(
       out,
       `const originalFakeIpFilter = originalDnsConfig['fake-ip-filter'] || [];`,
-      `const originalFakeIpFilter = toDnsList(originalDnsConfig['fake-ip-filter']);`,
+      `const originalFakeIpFilter = normalizeDnsList(originalDnsConfig['fake-ip-filter']);`,
       `${variant}: originalFakeIpFilter`
     );
     out = replaceExact(out, `    'fake-ip-filter-mode': 'blacklist',\n`, '', `${variant}: fake-ip-filter-mode`);

@@ -218,7 +218,7 @@ const rateRegionDefinitions = [
   {
     name: lowRateRegionName,
     regex:
-      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0)|^(?!.*(?:客户端|软件)).*下载|低倍|免费|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
+      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?!\.))|^(?!.*(?:客户端|软件)).*下载|低倍|免费|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
     icon: `${iconBaseUrl}common/Available(1).svg`,
   },
   {
@@ -354,7 +354,7 @@ const baseRuleProviders = {
 // Concord 版：移除 expected-status，避免 unknown_key 告警。
 const groupBaseOption = {
   timeout: 5000,
-  url: 'https://www.gstatic.com/generate_204',
+  url: 'https://cp.cloudflare.com/generate_204',
   'max-failed-times': 3,
   'empty-fallback': 'REJECT',
 };
@@ -372,7 +372,7 @@ const urlTestBaseOption = {
   interval: 600,
   lazy: true,
   tolerance: 50,
-  'exclude-type': 'DIRECT',
+  'exclude-type': 'direct',
   icon: `${iconBaseUrl}common/Auto.svg`,
   hidden: true,
 };
@@ -384,7 +384,7 @@ const smartBaseOption = {
   interval: 600,
   lazy: true,
   tolerance: 50,
-  'exclude-type': 'DIRECT',
+  'exclude-type': 'direct',
   icon: `${myclashIconBaseUrl}Smart.svg`,
   hidden: true,
 };
@@ -1110,12 +1110,14 @@ function getMatchedRegions(proxyName) {
 const flagRegex = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 function normalizeProxyName(proxy) {
   const originalName = proxy.name;
+  const strippedName = toMatchableName(originalName);
+  if (!strippedName.trim()) return proxy;
 
-  const flag = originalName.match(flagRegex)?.[0];
+  const flag = strippedName.match(flagRegex)?.[0];
 
-  const nameWithoutFlag = (flag ? originalName.replace(flag, '') : originalName).replace(/\s+/g, ' ').trim();
+  const nameWithoutFlag = (flag ? strippedName.replace(flag, '') : strippedName).replace(/\s+/g, ' ').trim();
 
-  const matchedRegions = getMatchedRegions(originalName);
+  const matchedRegions = getMatchedRegions(strippedName);
 
   const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag;
 
@@ -1187,7 +1189,7 @@ function filterAndNormalizeProxies(config) {
 
   const filteredRawProxies = originalProxies.filter((proxy) => {
     const type = String(proxy.type ?? '').toLowerCase();
-    if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
+    if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns' || type === 'tailscale') return false;
 
     const matchableName = toMatchableName(proxy.name);
 
@@ -2102,14 +2104,6 @@ function stripDnsSuffix(dns) {
 }
 
 /**
- * 判断 DNS 地址是否为回环/未指定地址：127.0.0.0/8、0.0.0.0、localhost、::1/::，兼容协议头、端口、路径、参数与 #DIRECT 后缀
- */
-function isLoopbackDns(dns) {
-  const value = String(dns || '').trim().toLowerCase();
-  return /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:127(?:\.\d{1,3}){3}|0\.0\.0\.0|localhost|\[::1\]|::1|\[::\]|::)(?::\d+)?(?:[/?#]|$)/.test(value);
-}
-
-/**
  * 判断节点 server 是否为 IP 地址（IPv4 / IPv6），用于从节点域名集合中排除 IP 类型的 server。
  * 严格校验：IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4。
  */
@@ -2264,9 +2258,21 @@ const commonDnsKeywords = commonDnsList.filter((dns) => !isIpAddress(dns));
 /**
  * 统一 DNS 列表写法：数组原样、单值包成数组、空值忽略，并剔除空白项
  */
-function toDnsList(raw) {
-  return (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).filter(
-    (dns) => String(dns ?? '').trim() !== '',
+function normalizeDnsList(dnsValue) {
+  return (Array.isArray(dnsValue) ? dnsValue : dnsValue === undefined || dnsValue === null ? [] : [dnsValue])
+    .map((dns) => String(dns ?? '').trim())
+    .filter((dns) => dns.length > 0);
+}
+
+/**
+ * 收集节点中的域名 server（排除 IP），统一小写去重
+ */
+function collectProxyDomains(proxies) {
+  return new Set(
+    proxies
+      .filter((proxy) => typeof proxy.server === 'string')
+      .map((proxy) => proxy.server.toLowerCase())
+      .filter((server) => !isIpAddress(server)),
   );
 }
 
@@ -2315,15 +2321,53 @@ function parseListenValue(listenValue) {
 }
 
 /**
- * 回环地址：127.0.0.0/8、::1、::ffff:127.0.0.1、localhost
+ * 严格判断 host 是否为回环地址（对齐 Mihomo netip.IsLoopback）：
+ * localhost、127.0.0.0/8、::1、IPv4 映射回环 ::ffff:127.x.x.x / ::ffff:7fxx:yyyy，兼容 zone id
  */
 function isLoopbackHost(host) {
-  return (
-    host === 'localhost' ||
-    host === '::1' ||
-    host === '::ffff:127.0.0.1' ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
-  );
+  if (typeof host !== 'string') return false;
+  const value = host.trim().toLowerCase().split('%', 1)[0];
+  if (value === 'localhost') return true;
+
+  const isIpv4 = (str) => {
+    const octets = str.split('.');
+    return octets.length === 4 && octets.every((octet) => /^(?:0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255);
+  };
+  if (isIpv4(value)) return value.startsWith('127.');
+  if (!value.includes(':')) return false;
+
+  const halves = value.split('::');
+  if (halves.length > 2) return false;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (halves.length === 2 ? fill < 1 : head.length + tail.length !== 8) return false;
+
+  const toGroups = (tokens, allowIpv4Tail) => {
+    const groups = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (i === tokens.length - 1 && allowIpv4Tail && token.includes('.')) {
+        if (!isIpv4(token)) return null;
+        const [a, b, c, d] = token.split('.').map(Number);
+        groups.push((a << 8) | b, (c << 8) | d);
+      } else if (/^[0-9a-f]{1,4}$/.test(token)) {
+        groups.push(parseInt(token, 16));
+      } else {
+        return null;
+      }
+    }
+    return groups;
+  };
+
+  const headGroups = toGroups(head, false);
+  const tailGroups = toGroups(tail, true);
+  if (!headGroups || !tailGroups) return false;
+  const groups = [...headGroups, ...Array(fill).fill(0), ...tailGroups];
+  if (groups.length !== 8) return false;
+
+  if (groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1) return true;
+  return groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff && (groups[6] & 0xff00) === 0x7f00;
 }
 
 /**
@@ -2345,6 +2389,27 @@ function isLocalListenTarget(target, listen) {
 }
 
 /**
+ * 判断 DNS 是否应被过滤：公共 DNS、本地监听、回环/未指定地址
+ */
+function shouldFilterDns(dns, listen) {
+  const value = String(dns ?? '')
+    .trim()
+    .toLowerCase();
+  if (value.length === 0 || value === 'system' || value === 'system://') return true;
+
+  const target = parseDnsAddress(value);
+  if (isLocalListenTarget(target, listen)) return true;
+
+  return (
+    isLoopbackHost(target.host) ||
+    target.host === '0.0.0.0' ||
+    target.host === '::' ||
+    (target.host.length > 0 &&
+      (commonDnsIps.has(target.host) || commonDnsKeywords.some((keyword) => target.host.includes(keyword))))
+  );
+}
+
+/**
  * 判断单个 DNS 是否指向本地 listen 监听（解析后复用 isLocalListenTarget）
  */
 function isLocalListenDns(dns, listen) {
@@ -2357,9 +2422,37 @@ function isLocalListenDns(dns, listen) {
  * 判断 policy 条目的 DNS 是否为「有且仅有一条且指向本地监听」，用于改写判定
  */
 function isSingleLocalListenDns(dnsValue, listen) {
-  const dnsList = toDnsList(dnsValue);
+  const dnsList = normalizeDnsList(dnsValue);
 
   return dnsList.length === 1 && isLocalListenDns(dnsList[0], listen);
+}
+
+/**
+ * 按启用中的分流组生成 rule-set DNS 策略，让各分流组规则集走对应组出口解析
+ */
+function buildRuleSetDnsPolicy() {
+  const foreignDnsWithoutSuffix = foreignDNS.map(stripDnsSuffix);
+  const ruleSetDnsPolicy = {};
+
+  for (const svc of serviceConfigs) {
+    if (
+      svc.reject ||
+      svc.direct ||
+      svc.directFirst ||
+      svc.rejectFirst ||
+      (!svc.alwaysOn && !ruleOptionsEnable[svc.name]) ||
+      !svc.providers
+    ) {
+      continue;
+    }
+
+    for (const [providerName, provider] of Object.entries(svc.providers)) {
+      if (provider.behavior !== 'domain' || provider.type === 'inline') continue;
+      ruleSetDnsPolicy[`rule-set:${providerName}`] = foreignDnsWithoutSuffix.map((dns) => `${dns}#${svc.name}`);
+    }
+  }
+
+  return ruleSetDnsPolicy;
 }
 
 /**
@@ -2374,23 +2467,16 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
   const originalDnsConfig = config.dns || {};
   const listen = parseListenValue(originalDnsConfig['listen']);
 
-  const proxyServerNameservers = toDnsList(originalDnsConfig['proxy-server-nameserver']);
-
+  const proxyServerNameservers = normalizeDnsList(originalDnsConfig['proxy-server-nameserver']);
   const policyEntries = Object.entries({
     ...originalDnsConfig['nameserver-policy'],
     ...originalDnsConfig['proxy-server-nameserver-policy'],
   });
 
-  const originalProxyDomains = new Set(
-    filteredProxies
-      .filter((proxy) => typeof proxy.server === 'string')
-      .map((proxy) => proxy.server.toLowerCase())
-      .filter((server) => !isIpAddress(server)),
-  );
+  const originalProxyDomains = collectProxyDomains(filteredProxies);
   const isOriginalProxyDomain = createDomainMatcher(originalProxyDomains);
 
   const shouldRewriteByPsn = proxyServerNameservers.length === 1 && isLocalListenDns(proxyServerNameservers[0], listen);
-
   const shouldRewriteByPolicy = policyEntries.some(
     ([domain, dns]) => isOriginalProxyDomain(domain) && isSingleLocalListenDns(dns, listen),
   );
@@ -2399,36 +2485,14 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
 
   const mappedProxies = shouldRewriteByHosts ? applyHostsToProxies(filteredProxies, config.hosts) : filteredProxies;
 
-  const proxyDomains = new Set(
-    mappedProxies
-      .filter((proxy) => typeof proxy.server === 'string')
-      .map((proxy) => proxy.server.toLowerCase())
-      .filter((server) => !isIpAddress(server)),
-  );
-
+  const proxyDomains = collectProxyDomains(mappedProxies);
   const matchProxyDomain = createDomainMatcher(proxyDomains);
-
-  const isCommonDns = (dns) => {
-    const value = String(dns ?? '')
-      .trim()
-      .toLowerCase();
-    if (value.length === 0) return false;
-    if (value === 'system' || value === 'system://') return true;
-
-    const target = parseDnsAddress(value);
-    if (isLocalListenTarget(target, listen)) return true;
-
-    return (
-      target.host.length > 0 &&
-      (commonDnsIps.has(target.host) || commonDnsKeywords.some((keyword) => target.host.includes(keyword)))
-    );
-  };
 
   const privateDNS = [
     ...new Set(
-      [...toDnsList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
+      [...normalizeDnsList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
         .map(stripDnsSuffix)
-        .filter((dns) => dns.length > 0 && !isCommonDns(dns) && !isLoopbackDns(dns)),
+        .filter((dns) => dns.length > 0 && !shouldFilterDns(dns, listen)),
     ),
   ];
 
@@ -2436,10 +2500,10 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
   for (const [domain, dns] of policyEntries) {
     if (!matchProxyDomain(domain) || dns == null) continue;
 
-    const dnsList = toDnsList(dns)
+    const dnsList = normalizeDnsList(dns)
       .map(stripDnsSuffix)
-      .filter((item) => item.length > 0 && !isCommonDns(item) && !isLoopbackDns(item));
-    if (dnsList.length === 0 || dnsList.some((item) => isLocalListenDns(item, listen))) continue;
+      .filter((item) => item.length > 0 && !shouldFilterDns(item, listen));
+    if (dnsList.length === 0) continue;
 
     nodeDomainPolicies[domain] = Array.isArray(dns) ? dnsList : dnsList[0];
   }
@@ -2460,7 +2524,7 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
       ? simplifyDomainPolicy(nodeDomainPolicies)
       : nodeDomainPolicies;
 
-  const originalFakeIpFilter = toDnsList(originalDnsConfig['fake-ip-filter']);
+  const originalFakeIpFilter = normalizeDnsList(originalDnsConfig['fake-ip-filter']);
   const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));
 
   const dns = {
@@ -2494,6 +2558,7 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
       '*': 'system',
       'rule-set:private': 'system',
       'rule-set:douyin': ['180.184.1.1#DIRECT', '180.184.2.2#DIRECT'],
+      ...buildRuleSetDnsPolicy(),
       'rule-set:cn': chinaDNS,
     },
     'direct-nameserver': chinaDNS,
