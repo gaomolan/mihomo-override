@@ -2383,6 +2383,9 @@ function buildRuleSetDnsPolicy() {
       svc.direct ||
       svc.directFirst ||
       svc.rejectFirst ||
+      svc.passFirst ||
+      svc.passAfterDirect ||
+      svc.passAfterDefault ||
       (!svc.alwaysOn && !ruleOptionsEnable[svc.name]) ||
       !svc.providers
     ) {
@@ -2500,8 +2503,8 @@ function buildDnsAndHostsConfig(config, filteredProxies, ipv6Enabled) {
       '*': 'system',
       'rule-set:private': 'system',
       'rule-set:douyin': ['180.184.1.1#DIRECT', '180.184.2.2#DIRECT'],
-      ...buildRuleSetDnsPolicy(),
       'rule-set:cn': chinaDNS,
+      ...buildRuleSetDnsPolicy(),
     },
     'direct-nameserver': chinaDNS,
     'direct-nameserver-follow-policy': true,
